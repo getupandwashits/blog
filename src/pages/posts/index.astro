@@ -1,0 +1,44 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+const formatDate = (d: Date) => d.toISOString().slice(0, 10);
+---
+
+<BaseLayout title="Posts" description="Technical articles on LLM inference systems and GPU performance.">
+  <h1>Posts</h1>
+  <p class="lead">
+    系统源码精读、单卡推理引擎实践、真实踩坑记录与性能剖析。
+  </p>
+
+  <ul class="post-list">
+    {
+      posts.map((post) => (
+        <li class="post-item">
+          <div>
+            <a class="post-title" href={`/posts/${post.id}/`}>
+              {post.data.title}
+            </a>
+            <p class="muted" style="margin: 0.2rem 0 0; font-size: 0.9rem;">
+              {post.data.description}
+            </p>
+            {post.data.tags.length > 0 && (
+              <div class="tags">
+                {post.data.tags.map((tag) => (
+                  <span class="tag">#{tag}</span>
+                ))}
+              </div>
+            )}
+          </div>
+          <time class="post-date" datetime={post.data.pubDate.toISOString()}>
+            {formatDate(post.data.pubDate)}
+          </time>
+        </li>
+      ))
+    }
+  </ul>
+</BaseLayout>

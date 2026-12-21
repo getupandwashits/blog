@@ -1,3 +1,35 @@
-# blog
+# `blog` — AI Infra 个人技术博客
 
-AI Infra 个人技术博客（Astro 静态站，单向聚合 infer-learning / infer-bench / vllm-upstream-prs 公开展示面）
+基于 **Astro 5** 的极简静态技术博客，作为 AI Infra 推理框架方向的公开展示面，单向只读聚合本地 `infer-learning`（精选脱敏文章）、`infer-bench`（实测数据快照）与 `vllm-upstream-prs`（公开 PR 贡献墙）。
+
+## 目录结构
+
+| 路径 | 用途 |
+| :--- | :--- |
+| `src/content/posts/` | Markdown 技术文章（`draft: true` 不发布，支持 Shiki 代码高亮与 KaTeX 公式） |
+| `src/data/opensource.json` | 上游公开 PR 快照（由 `npm run sync:prs` 从 `vllm-upstream-prs` 单向生成） |
+| `src/data/benchmarks.json` | 推理基准公开快照（由 `infer-bench` 实测导出后更新） |
+| `scripts/sync_public.py` | 本地单向只读导出脚本（拉取公开 PR / 导入文章草稿） |
+| `scripts/check_privacy.py` | 发布前隐私与内部路径泄露扫描门禁 |
+| `.github/workflows/deploy.yml` | GitHub Pages 自动部署（Cloudflare Pages 零配置通用） |
+
+## 常用命令
+
+```bash
+# 本地开发预览（http://localhost:4321）
+npm run dev
+
+# 从本机 vllm-upstream-prs 单向刷新公开 PR 列表
+npm run sync:prs
+
+# 从本地笔记导入一篇待审草稿（默认 draft: true，人工脱敏后再发布）
+python3 scripts/sync_public.py --post /path/to/note.md --slug my-post-slug
+
+# 发布前门禁（隐私扫描 + Astro 类型检查 + 静态构建）
+npm run gate
+```
+
+## 部署（二选一，仓库代码通用）
+
+1. **Cloudflare Pages（推荐）**：关联 GitHub 仓库 → Build command 填 `npm run gate`，Output directory 填 `dist`（如有自定义域名可设环境变量 `SITE_URL=https://your.domain`）。
+2. **GitHub Pages**：将本仓推送为 `getupandwashits/getupandwashits.github.io`，在仓库 `Settings -> Pages` 将 Source 改为 `GitHub Actions`，推送 `main` 自动上线。

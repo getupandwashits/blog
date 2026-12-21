@@ -1,0 +1,32 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../consts';
+---
+
+<BaseLayout title="About" description="About the author and focus areas.">
+  <h1>About</h1>
+
+  <div class="prose">
+    <p>
+      关注大模型推理框架层研发与性能优化：Continuous Batching 调度、Paged / Radix KV Cache
+      生命周期管理、CPU-GPU 异步重叠与低比特量化（FP8 / NVFP4），以及 vLLM / SGLang 等开源社区贡献。
+    </p>
+
+    <h2>What lives here</h2>
+    <ul>
+      <li><strong>Posts</strong>：源码精读、自研推理引擎设计与真实线上/压测踩坑笔记。</li>
+      <li><strong>Benchmarks</strong>：统一评测脚本下的吞吐、P99 延迟与显存实测快照。</li>
+      <li><strong>Open Source</strong>：上游推理框架 PR 贡献记录。</li>
+    </ul>
+
+    <h2>Links</h2>
+    <ul>
+      <li>
+        GitHub: <a href={SITE.github} target="_blank" rel="noopener noreferrer">{SITE.github}</a>
+      </li>
+      <li>
+        RSS: <a href="/rss.xml">/rss.xml</a>
+      </li>
+    </ul>
+  </div>
+</BaseLayout>

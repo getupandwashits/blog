@@ -1,0 +1,23 @@
+{
+  "hardware": "RTX 5060 Ti 16 GB (sm_120) · 30 GiB Host RAM",
+  "updated_at": "2026-12-21",
+  "is_placeholder": true,
+  "entries": [
+    {
+      "engine": "inferd (C++20/CUDA)",
+      "model": "TBD (replace with infer-bench export)",
+      "prefill_tps": "—",
+      "decode_tps": "—",
+      "vram_gb": "—",
+      "notes": "Placeholder slot for formal infer-bench run"
+    },
+    {
+      "engine": "vLLM (baseline)",
+      "model": "TBD (replace with infer-bench export)",
+      "prefill_tps": "—",
+      "decode_tps": "—",
+      "vram_gb": "—",
+      "notes": "Placeholder slot for formal infer-bench baseline"
+    }
+  ]
+}

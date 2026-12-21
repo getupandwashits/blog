@@ -1,0 +1,45 @@
+{
+  "synced_at": "2026-12-21",
+  "prs": [
+    {
+      "repo": "vllm-project/vllm-omni",
+      "number": 11324,
+      "title": "[Doc] Use --deploy-config in the MiniCPM-o 4.5 turn recipe",
+      "status": "MERGED",
+      "url": "https://github.com/vllm-project/vllm-omni/pull/11324",
+      "updated_at": "2026-12-19"
+    },
+    {
+      "repo": "vllm-project/vllm-omni",
+      "number": 11055,
+      "title": "[Bugfix] Duplex: release timed-out deferred turns on cancel and drop",
+      "status": "MERGED",
+      "url": "https://github.com/vllm-project/vllm-omni/pull/11055",
+      "updated_at": "2026-12-19"
+    },
+    {
+      "repo": "vllm-project/vllm-ascend",
+      "number": 27251,
+      "title": "[Performance] Reuse shared-expert W8A8 dynamic quant output in EP AllGather MoE prepare",
+      "status": "SUBMITTED",
+      "url": "https://github.com/vllm-project/vllm-ascend/pull/27251",
+      "updated_at": "2026-12-20"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 75765,
+      "title": "[Perf][Spec Decode] Skip masked and zero-prefix vocab blocks in block verification residual mass kernel",
+      "status": "SUBMITTED",
+      "url": "https://github.com/vllm-project/vllm/pull/75765",
+      "updated_at": "2026-12-19"
+    },
+    {
+      "repo": "vllm-project/vllm-omni",
+      "number": 11333,
+      "title": "[Bugfix] Duplex: honor full first-append context length in window reanchor",
+      "status": "SUBMITTED",
+      "url": "https://github.com/vllm-project/vllm-omni/pull/11333",
+      "updated_at": "2026-12-19"
+    }
+  ]
+}

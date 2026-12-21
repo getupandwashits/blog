@@ -1,0 +1,51 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import benchmarks from '../data/benchmarks.json';
+---
+
+<BaseLayout title="Benchmarks" description="Reproducible local LLM inference benchmark snapshots.">
+  <h1>Benchmarks</h1>
+  <p class="lead">
+    可复现的本地推理基准快照（数据源：<code>infer-bench</code> 公开导出）。
+  </p>
+
+  <p class="muted mono" style="font-size: 0.84rem;">
+    Hardware: {benchmarks.hardware} · Updated: {benchmarks.updated_at}
+    {benchmarks.is_placeholder && ' · [Placeholder data — replace via infer-bench export]'}
+  </p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Engine</th>
+        <th>Model / Quant</th>
+        <th>Prefill (tok/s)</th>
+        <th>Decode (tok/s)</th>
+        <th>Peak VRAM</th>
+        <th>Notes</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        benchmarks.entries.map((row) => (
+          <tr>
+            <td class="mono">{row.engine}</td>
+            <td>{row.model}</td>
+            <td class="mono">{row.prefill_tps}</td>
+            <td class="mono">{row.decode_tps}</td>
+            <td class="mono">{row.vram_gb}</td>
+            <td class="muted">{row.notes}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+
+  <section class="section">
+    <h2>Methodology</h2>
+    <p class="muted">
+      All formal runs enforce deterministic sampling, salted prefixes (to avoid accidental cache
+      hits during prefill sweeps), zero-swap host memory telemetry, and per-run GPU isolation.
+    </p>
+  </section>
+</BaseLayout>

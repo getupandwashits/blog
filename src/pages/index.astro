@@ -1,0 +1,110 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../consts';
+import opensource from '../data/opensource.json';
+
+const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+const mergedPrs = opensource.prs.filter((p) => p.status === 'MERGED');
+const activePrs = opensource.prs.filter((p) => p.status === 'SUBMITTED');
+const featuredPrs = [...mergedPrs, ...activePrs].slice(0, 5);
+
+const formatDate = (d: Date) => d.toISOString().slice(0, 10);
+---
+
+<BaseLayout>
+  <section>
+    <h1>AI Infra &amp; LLM Inference Notes</h1>
+    <p class="lead">
+      {SITE.description}
+    </p>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>Recent Posts</h2>
+      <a href="/posts">All posts →</a>
+    </div>
+    <ul class="post-list">
+      {
+        posts.slice(0, 8).map((post) => (
+          <li class="post-item">
+            <div>
+              <a class="post-title" href={`/posts/${post.id}/`}>
+                {post.data.title}
+              </a>
+              {post.data.tags.length > 0 && (
+                <div class="tags">
+                  {post.data.tags.map((tag) => (
+                    <span class="tag">#{tag}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+            <time class="post-date" datetime={post.data.pubDate.toISOString()}>
+              {formatDate(post.data.pubDate)}
+            </time>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>Focus Areas</h2>
+      <a href="/benchmarks">Benchmarks →</a>
+    </div>
+    <div class="card-grid">
+      <div class="card">
+        <h3>Inference Runtimes</h3>
+        <p>
+          C++20 / CUDA serving engines, paged KV cache, radix prefix reuse, and continuous batching on consumer Blackwell GPUs.
+        </p>
+      </div>
+      <div class="card">
+        <h3>Reproducible Benchmarks</h3>
+        <p>
+          Fair latency, throughput, and VRAM/swap telemetry comparing custom engines against vLLM and llama.cpp.
+        </p>
+      </div>
+      <div class="card">
+        <h3>Upstream Open Source</h3>
+        <p>
+          Bugfixes and runtime optimizations across vLLM, vLLM-Ascend, vLLM-Omni, and SGLang.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {
+    featuredPrs.length > 0 && (
+      <section class="section">
+        <div class="section-head">
+          <h2>Open Source Highlights</h2>
+          <a href="/opensource">Full ledger →</a>
+        </div>
+        <ul class="post-list">
+          {featuredPrs.map((pr) => (
+            <li class="post-item">
+              <div>
+                <a href={pr.url} target="_blank" rel="noopener noreferrer" class="post-title">
+                  {pr.title}
+                </a>
+                <div class="muted mono" style="font-size: 0.82rem;">
+                  {pr.repo}#{pr.number}
+                </div>
+              </div>
+              <span class={`badge ${pr.status === 'MERGED' ? 'badge-merged' : 'badge-open'}`}>
+                {pr.status}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+</BaseLayout>

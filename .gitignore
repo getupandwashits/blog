@@ -4,3 +4,13 @@ __pycache__/
 .venv/
 .DS_Store
 /refs/
+
+# Node / Astro
+node_modules/
+dist/
+.astro/
+npm-debug.log*
+pnpm-debug.log*
+.env
+.env.*
+!.env.example
