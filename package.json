@@ -8,8 +8,9 @@
     "build": "astro check && astro build",
     "preview": "astro preview",
     "sync:prs": "python3 scripts/sync_public.py --prs",
+    "test:scripts": "python3 -m unittest discover -s tests -v",
     "check:privacy": "python3 scripts/check_privacy.py",
-    "gate": "python3 scripts/check_privacy.py && npm run build"
+    "gate": "npm run test:scripts && python3 scripts/check_privacy.py && npm run build"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.12",

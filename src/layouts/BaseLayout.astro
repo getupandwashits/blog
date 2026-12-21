@@ -1,21 +1,40 @@
 ---
 import { SITE } from '../consts';
+import { isNavActive, toAbsoluteUrl, withBase } from '../utils/paths';
 import '../styles/global.css';
 
 interface Props {
   title?: string;
   description?: string;
+  type?: 'website' | 'article';
+  publishedTime?: Date;
+  modifiedTime?: Date;
+  tags?: string[];
+  noindex?: boolean;
 }
 
-const { title, description = SITE.description } = Astro.props;
+const {
+  title,
+  description = SITE.description,
+  type = 'website',
+  publishedTime,
+  modifiedTime,
+  tags = [],
+  noindex = false,
+} = Astro.props;
+
 const pageTitle = title ? `${title} · ${SITE.title}` : SITE.title;
 const pathname = Astro.url.pathname;
+const canonicalUrl = new URL(pathname, Astro.site ?? 'https://getupandwashits.github.io').toString();
+const rssUrl = toAbsoluteUrl('/rss.xml', Astro.site);
+const ogLocale = SITE.locale.replace('-', '_');
 
 const navItems = [
-  { href: '/posts', label: 'Posts' },
-  { href: '/benchmarks', label: 'Benchmarks' },
-  { href: '/opensource', label: 'Open Source' },
-  { href: '/about', label: 'About' },
+  { href: '/posts/', label: 'Posts' },
+  { href: '/tags/', label: 'Tags' },
+  { href: '/benchmarks/', label: 'Benchmarks' },
+  { href: '/opensource/', label: 'Open Source' },
+  { href: '/about/', label: 'About' },
 ];
 ---
 
@@ -25,51 +44,69 @@ const navItems = [
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
+    <meta name="author" content={SITE.author} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
     <title>{pageTitle}</title>
-    <link
-      rel="alternate"
-      type="application/rss+xml"
-      title={SITE.title}
-      href={new URL('rss.xml', Astro.site)}
-    />
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
-      crossorigin="anonymous"
-    />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+    <link rel="sitemap" href={withBase('/sitemap-index.xml')} />
+    <link rel="alternate" type="application/rss+xml" title={SITE.title} href={rssUrl} />
+
+    <meta property="og:type" content={type} />
+    <meta property="og:site_name" content={SITE.title} />
+    <meta property="og:locale" content={ogLocale} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    {publishedTime && <meta property="article:published_time" content={publishedTime.toISOString()} />}
+    {modifiedTime && <meta property="article:modified_time" content={modifiedTime.toISOString()} />}
+    {type === 'article' && tags.map((tag) => <meta property="article:tag" content={tag} />)}
+
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={description} />
+
     <script is:inline>
       (() => {
         const stored = localStorage.getItem('theme');
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const theme = stored || (prefersDark ? 'dark' : 'light');
+        const theme = stored === 'dark' || stored === 'light' ? stored : prefersDark ? 'dark' : 'light';
         document.documentElement.dataset.theme = theme;
       })();
     </script>
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
     <header class="site-header">
       <div class="container header-inner">
-        <a class="brand" href="/">{SITE.title}</a>
+        <a class="brand" href={withBase('/')}>{SITE.title}</a>
         <nav class="site-nav" aria-label="Main navigation">
           {
             navItems.map((item) => (
               <a
-                href={item.href}
-                aria-current={pathname.startsWith(item.href) ? 'page' : undefined}
+                href={withBase(item.href)}
+                aria-current={isNavActive(pathname, item.href) ? 'page' : undefined}
               >
                 {item.label}
               </a>
             ))
           }
-          <a href="/rss.xml">RSS</a>
-          <button id="theme-toggle" class="theme-btn" type="button" aria-label="Toggle theme">
+          <a href={withBase('/rss.xml')}>RSS</a>
+          <button
+            id="theme-toggle"
+            class="theme-btn"
+            type="button"
+            aria-label="Toggle color theme"
+            aria-pressed="false"
+          >
             Theme
           </button>
         </nav>
       </div>
     </header>
 
-    <main>
+    <main id="main-content" tabindex="-1">
       <div class="container">
         <slot />
       </div>
@@ -81,24 +118,38 @@ const navItems = [
         <span>
           <a href={SITE.github} target="_blank" rel="noopener noreferrer">GitHub</a>
           {' · '}
-          <a href="/rss.xml">RSS</a>
+          <a href={withBase('/tags/')}>Tags</a>
+          {' · '}
+          <a href={withBase('/rss.xml')}>RSS</a>
         </span>
       </div>
     </footer>
 
     <script is:inline>
-      const btn = document.getElementById('theme-toggle');
-      const syncLabel = () => {
-        const dark = document.documentElement.dataset.theme === 'dark';
-        if (btn) btn.textContent = dark ? 'Light' : 'Dark';
-      };
-      syncLabel();
-      btn?.addEventListener('click', () => {
-        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-        document.documentElement.dataset.theme = next;
-        localStorage.setItem('theme', next);
+      (() => {
+        const btn = document.getElementById('theme-toggle');
+        const mq = window.matchMedia('(prefers-color-scheme: dark)');
+        const syncLabel = () => {
+          const dark = document.documentElement.dataset.theme === 'dark';
+          if (btn) {
+            btn.textContent = dark ? 'Light' : 'Dark';
+            btn.setAttribute('aria-pressed', String(dark));
+          }
+        };
         syncLabel();
-      });
+        btn?.addEventListener('click', () => {
+          const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+          document.documentElement.dataset.theme = next;
+          localStorage.setItem('theme', next);
+          syncLabel();
+        });
+        mq.addEventListener('change', (ev) => {
+          if (!localStorage.getItem('theme')) {
+            document.documentElement.dataset.theme = ev.matches ? 'dark' : 'light';
+            syncLabel();
+          }
+        });
+      })();
     </script>
   </body>
 </html>

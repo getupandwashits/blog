@@ -25,11 +25,14 @@ npm run sync:prs
 # 从本地笔记导入一篇待审草稿（默认 draft: true，人工脱敏后再发布）
 python3 scripts/sync_public.py --post /path/to/note.md --slug my-post-slug
 
-# 发布前门禁（隐私扫描 + Astro 类型检查 + 静态构建）
+# 从 infer-bench comparison.json 单向导入公开基准快照
+python3 scripts/sync_public.py --bench /path/to/comparison.json
+
+# 发布前门禁（脚本单测 + 隐私扫描 + Astro 类型检查 + 静态构建）
 npm run gate
 ```
 
 ## 部署（二选一，仓库代码通用）
 
-1. **Cloudflare Pages（推荐）**：关联 GitHub 仓库 → Build command 填 `npm run gate`，Output directory 填 `dist`（如有自定义域名可设环境变量 `SITE_URL=https://your.domain`）。
-2. **GitHub Pages**：将本仓推送为 `getupandwashits/getupandwashits.github.io`，在仓库 `Settings -> Pages` 将 Source 改为 `GitHub Actions`，推送 `main` 自动上线。
+1. **Cloudflare Pages（推荐）**：关联 GitHub 仓库 → Build command 填 `npm run gate`，Output directory 填 `dist`（如有自定义域名或子路径可设环境变量 `SITE_URL=https://your.domain`、`SITE_BASE=/`）。
+2. **GitHub Pages**：将本仓推送为 `getupandwashits/getupandwashits.github.io`（或项目页仓库并设 Repository Variable `SITE_BASE=/blog`），在仓库 `Settings -> Pages` 将 Source 改为 `GitHub Actions`，推送 `main` 自动上线。

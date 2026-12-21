@@ -1,18 +1,14 @@
 ---
-import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE } from '../consts';
 import opensource from '../data/opensource.json';
+import { withBase } from '../utils/paths';
+import { estimateReadingTime, formatDate, getPublishedPosts } from '../utils/posts';
 
-const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
-  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
-);
-
+const posts = await getPublishedPosts();
 const mergedPrs = opensource.prs.filter((p) => p.status === 'MERGED');
 const activePrs = opensource.prs.filter((p) => p.status === 'SUBMITTED');
 const featuredPrs = [...mergedPrs, ...activePrs].slice(0, 5);
-
-const formatDate = (d: Date) => d.toISOString().slice(0, 10);
 ---
 
 <BaseLayout>
@@ -26,29 +22,37 @@ const formatDate = (d: Date) => d.toISOString().slice(0, 10);
   <section class="section">
     <div class="section-head">
       <h2>Recent Posts</h2>
-      <a href="/posts">All posts →</a>
+      <a href={withBase('/posts/')}>All posts →</a>
     </div>
     <ul class="post-list">
       {
-        posts.slice(0, 8).map((post) => (
-          <li class="post-item">
-            <div>
-              <a class="post-title" href={`/posts/${post.id}/`}>
-                {post.data.title}
-              </a>
-              {post.data.tags.length > 0 && (
-                <div class="tags">
-                  {post.data.tags.map((tag) => (
-                    <span class="tag">#{tag}</span>
-                  ))}
-                </div>
-              )}
-            </div>
-            <time class="post-date" datetime={post.data.pubDate.toISOString()}>
-              {formatDate(post.data.pubDate)}
-            </time>
-          </li>
-        ))
+        posts.slice(0, 8).map((post) => {
+          const readMins = estimateReadingTime(post.body);
+          return (
+            <li class="post-item">
+              <div class="post-main">
+                <a class="post-title" href={withBase(`/posts/${post.id}/`)}>
+                  {post.data.title}
+                </a>
+                {post.data.tags.length > 0 && (
+                  <div class="tags">
+                    {post.data.tags.map((tag) => (
+                      <a class="tag" href={withBase(`/tags/${encodeURIComponent(tag)}/`)}>
+                        #{tag}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div class="post-meta-col">
+                <time class="post-date" datetime={post.data.pubDate.toISOString()}>
+                  {formatDate(post.data.pubDate)}
+                </time>
+                <span class="post-read-time">{readMins} min</span>
+              </div>
+            </li>
+          );
+        })
       }
     </ul>
   </section>
@@ -56,7 +60,7 @@ const formatDate = (d: Date) => d.toISOString().slice(0, 10);
   <section class="section">
     <div class="section-head">
       <h2>Focus Areas</h2>
-      <a href="/benchmarks">Benchmarks →</a>
+      <a href={withBase('/benchmarks/')}>Benchmarks →</a>
     </div>
     <div class="card-grid">
       <div class="card">
@@ -85,12 +89,12 @@ const formatDate = (d: Date) => d.toISOString().slice(0, 10);
       <section class="section">
         <div class="section-head">
           <h2>Open Source Highlights</h2>
-          <a href="/opensource">Full ledger →</a>
+          <a href={withBase('/opensource/')}>Full ledger →</a>
         </div>
         <ul class="post-list">
           {featuredPrs.map((pr) => (
             <li class="post-item">
-              <div>
+              <div class="post-main">
                 <a href={pr.url} target="_blank" rel="noopener noreferrer" class="post-title">
                   {pr.title}
                 </a>
@@ -99,7 +103,7 @@ const formatDate = (d: Date) => d.toISOString().slice(0, 10);
                 </div>
               </div>
               <span class={`badge ${pr.status === 'MERGED' ? 'badge-merged' : 'badge-open'}`}>
-                {pr.status}
+                {pr.status === 'MERGED' ? 'MERGED' : 'OPEN'}
               </span>
             </li>
           ))}

@@ -1,0 +1,30 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { withBase } from '../../utils/paths';
+import { getPublishedPosts, getTagCounts } from '../../utils/posts';
+
+const posts = await getPublishedPosts();
+const tags = getTagCounts(posts);
+---
+
+<BaseLayout title="Tags" description="Browse technical posts by topic tag.">
+  <h1>Tags</h1>
+  <p class="lead">
+    共 {tags.length} 个主题标签，覆盖 {posts.length} 篇已发布文章。
+  </p>
+
+  {
+    tags.length === 0 ? (
+      <p class="muted">No tags yet.</p>
+    ) : (
+      <div class="tag-cloud">
+        {tags.map(({ tag, count }) => (
+          <a class="tag tag-pill" href={withBase(`/tags/${encodeURIComponent(tag)}/`)}>
+            <span>#{tag}</span>
+            <span class="tag-count">{count}</span>
+          </a>
+        ))}
+      </div>
+    )
+  }
+</BaseLayout>

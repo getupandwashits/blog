@@ -1,12 +1,10 @@
 ---
-import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { withBase } from '../../utils/paths';
+import { estimateReadingTime, formatDate, getPublishedPosts, getTagCounts } from '../../utils/posts';
 
-const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
-  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
-);
-
-const formatDate = (d: Date) => d.toISOString().slice(0, 10);
+const posts = await getPublishedPosts();
+const tags = getTagCounts(posts);
 ---
 
 <BaseLayout title="Posts" description="Technical articles on LLM inference systems and GPU performance.">
@@ -15,30 +13,51 @@ const formatDate = (d: Date) => d.toISOString().slice(0, 10);
     系统源码精读、单卡推理引擎实践、真实踩坑记录与性能剖析。
   </p>
 
+  {
+    tags.length > 0 && (
+      <div class="tag-filter-bar" aria-label="Filter posts by tag">
+        <a class="tag tag-active" href={withBase('/posts/')}>
+          All ({posts.length})
+        </a>
+        {tags.map(({ tag, count }) => (
+          <a class="tag" href={withBase(`/tags/${encodeURIComponent(tag)}/`)}>
+            #{tag} ({count})
+          </a>
+        ))}
+      </div>
+    )
+  }
+
   <ul class="post-list">
     {
-      posts.map((post) => (
-        <li class="post-item">
-          <div>
-            <a class="post-title" href={`/posts/${post.id}/`}>
-              {post.data.title}
-            </a>
-            <p class="muted" style="margin: 0.2rem 0 0; font-size: 0.9rem;">
-              {post.data.description}
-            </p>
-            {post.data.tags.length > 0 && (
-              <div class="tags">
-                {post.data.tags.map((tag) => (
-                  <span class="tag">#{tag}</span>
-                ))}
-              </div>
-            )}
-          </div>
-          <time class="post-date" datetime={post.data.pubDate.toISOString()}>
-            {formatDate(post.data.pubDate)}
-          </time>
-        </li>
-      ))
+      posts.map((post) => {
+        const readMins = estimateReadingTime(post.body);
+        return (
+          <li class="post-item">
+            <div class="post-main">
+              <a class="post-title" href={withBase(`/posts/${post.id}/`)}>
+                {post.data.title}
+              </a>
+              <p class="muted post-desc">{post.data.description}</p>
+              {post.data.tags.length > 0 && (
+                <div class="tags">
+                  {post.data.tags.map((tag) => (
+                    <a class="tag" href={withBase(`/tags/${encodeURIComponent(tag)}/`)}>
+                      #{tag}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div class="post-meta-col">
+              <time class="post-date" datetime={post.data.pubDate.toISOString()}>
+                {formatDate(post.data.pubDate)}
+              </time>
+              <span class="post-read-time">{readMins} min</span>
+            </div>
+          </li>
+        );
+      })
     }
   </ul>
 </BaseLayout>

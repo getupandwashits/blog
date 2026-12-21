@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { withBase } from '../utils/paths';
+---
+
+<BaseLayout title="404 · Page Not Found" description="The requested page could not be found." noindex={true}>
+  <section class="not-found">
+    <p class="mono muted" style="font-size: 0.9rem; margin: 0 0 0.4rem;">HTTP 404</p>
+    <h1>Page not found</h1>
+    <p class="lead">
+      你访问的页面不存在，或链接已更新。可以从下方入口继续浏览。
+    </p>
+    <div class="not-found-actions">
+      <a class="btn-link" href={withBase('/')}>← Home</a>
+      <a class="btn-link" href={withBase('/posts/')}>All Posts</a>
+      <a class="btn-link" href={withBase('/benchmarks/')}>Benchmarks</a>
+      <a class="btn-link" href={withBase('/opensource/')}>Open Source</a>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,67 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { withBase } from '../../utils/paths';
+import { estimateReadingTime, formatDate, getPublishedPosts, getTagCounts } from '../../utils/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  const tags = getTagCounts(posts);
+  return tags.map(({ tag }) => ({
+    params: { tag },
+    props: {
+      tag,
+      posts: posts.filter((post) => post.data.tags.includes(tag)),
+    },
+  }));
+}
+
+const { tag, posts } = Astro.props;
+---
+
+<BaseLayout title={`#${tag}`} description={`Posts tagged with #${tag}.`}>
+  <p class="muted mono" style="font-size: 0.84rem; margin: 0 0 0.4rem;">
+    <a href={withBase('/tags/')}>Tags</a> / #{tag}
+  </p>
+  <h1>#{tag}</h1>
+  <p class="lead">{posts.length} {posts.length === 1 ? 'post' : 'posts'} tagged with <code>#{tag}</code>.</p>
+
+  <ul class="post-list">
+    {
+      posts.map((post) => {
+        const readMins = estimateReadingTime(post.body);
+        return (
+          <li class="post-item">
+            <div class="post-main">
+              <a class="post-title" href={withBase(`/posts/${post.id}/`)}>
+                {post.data.title}
+              </a>
+              <p class="muted post-desc">{post.data.description}</p>
+              {post.data.tags.length > 0 && (
+                <div class="tags">
+                  {post.data.tags.map((item) => (
+                    <a
+                      class={`tag ${item === tag ? 'tag-active' : ''}`}
+                      href={withBase(`/tags/${encodeURIComponent(item)}/`)}
+                    >
+                      #{item}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div class="post-meta-col">
+              <time class="post-date" datetime={post.data.pubDate.toISOString()}>
+                {formatDate(post.data.pubDate)}
+              </time>
+              <span class="post-read-time">{readMins} min</span>
+            </div>
+          </li>
+        );
+      })
+    }
+  </ul>
+
+  <p style="margin-top: 2rem;">
+    <a href={withBase('/tags/')}>← All tags</a>
+  </p>
+</BaseLayout>

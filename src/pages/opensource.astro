@@ -4,6 +4,7 @@ import opensource from '../data/opensource.json';
 
 const merged = opensource.prs.filter((p) => p.status === 'MERGED');
 const active = opensource.prs.filter((p) => p.status === 'SUBMITTED');
+const repoCount = new Set(opensource.prs.map((p) => p.repo)).size;
 ---
 
 <BaseLayout title="Open Source" description="Upstream pull requests across LLM and omni-modality serving frameworks.">
@@ -12,9 +13,24 @@ const active = opensource.prs.filter((p) => p.status === 'SUBMITTED');
     面向 vLLM、vLLM-Ascend、vLLM-Omni、SGLang 等推理框架的上游贡献记录。
   </p>
 
-  <p class="muted mono" style="font-size: 0.84rem;">
-    Merged: {merged.length} · Open / In Review: {active.length} · Synced: {opensource.synced_at}
-  </p>
+  <div class="kpi-strip">
+    <div class="kpi-item">
+      <span class="kpi-label">Merged</span>
+      <span class="kpi-value">{merged.length}</span>
+    </div>
+    <div class="kpi-item">
+      <span class="kpi-label">Open / In Review</span>
+      <span class="kpi-value">{active.length}</span>
+    </div>
+    <div class="kpi-item">
+      <span class="kpi-label">Repositories</span>
+      <span class="kpi-value">{repoCount}</span>
+    </div>
+    <div class="kpi-item">
+      <span class="kpi-label">Synced</span>
+      <span class="kpi-value mono">{opensource.synced_at}</span>
+    </div>
+  </div>
 
   <section class="section">
     <div class="section-head">
@@ -27,7 +43,7 @@ const active = opensource.prs.filter((p) => p.status === 'SUBMITTED');
         <ul class="post-list">
           {merged.map((pr) => (
             <li class="post-item">
-              <div>
+              <div class="post-main">
                 <a href={pr.url} target="_blank" rel="noopener noreferrer" class="post-title">
                   {pr.title}
                 </a>
@@ -52,7 +68,7 @@ const active = opensource.prs.filter((p) => p.status === 'SUBMITTED');
         <ul class="post-list">
           {active.map((pr) => (
             <li class="post-item">
-              <div>
+              <div class="post-main">
                 <a href={pr.url} target="_blank" rel="noopener noreferrer" class="post-title">
                   {pr.title}
                 </a>

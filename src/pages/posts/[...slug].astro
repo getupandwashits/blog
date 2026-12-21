@@ -1,45 +1,155 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { render } from 'astro:content';
+import 'katex/dist/katex.min.css';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { withBase } from '../../utils/paths';
+import { estimateReadingTime, formatDate, getPublishedPosts } from '../../utils/posts';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('posts', ({ data }) => !data.draft);
-  return posts.map((post) => ({
+  const posts = await getPublishedPosts();
+  return posts.map((post, index) => ({
     params: { slug: post.id },
-    props: { post },
+    props: {
+      post,
+      newerPost: index > 0 ? posts[index - 1] : null,
+      olderPost: index < posts.length - 1 ? posts[index + 1] : null,
+    },
   }));
 }
 
-const { post } = Astro.props;
-const { Content } = await render(post);
-const formatDate = (d: Date) => d.toISOString().slice(0, 10);
+const { post, newerPost, olderPost } = Astro.props;
+const { Content, headings } = await render(post);
+const readMins = estimateReadingTime(post.body);
+const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 ---
 
-<BaseLayout title={post.data.title} description={post.data.description}>
+<BaseLayout
+  title={post.data.title}
+  description={post.data.description}
+  type="article"
+  publishedTime={post.data.pubDate}
+  modifiedTime={post.data.updatedDate}
+  tags={post.data.tags}
+>
   <article>
-    <header style="margin-bottom: 1.8rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem;">
-      <h1 style="margin-bottom: 0.5rem;">{post.data.title}</h1>
-      <div class="muted mono" style="font-size: 0.85rem;">
-        Published {formatDate(post.data.pubDate)}
-        {post.data.updatedDate && ` · Updated ${formatDate(post.data.updatedDate)}`}
+    <header class="article-header">
+      <h1>{post.data.title}</h1>
+      <div class="muted mono article-meta">
+        <span>Published {formatDate(post.data.pubDate)}</span>
+        {post.data.updatedDate && <span>· Updated {formatDate(post.data.updatedDate)}</span>}
+        <span>· {readMins} min read</span>
       </div>
       {
         post.data.tags.length > 0 && (
-          <div class="tags" style="margin-top: 0.6rem;">
+          <div class="tags" style="margin-top: 0.65rem;">
             {post.data.tags.map((tag) => (
-              <span class="tag">#{tag}</span>
+              <a class="tag" href={withBase(`/tags/${encodeURIComponent(tag)}/`)}>
+                #{tag}
+              </a>
             ))}
           </div>
         )
       }
     </header>
 
+    {
+      tocHeadings.length >= 2 && (
+        <details class="toc" open>
+          <summary>Contents</summary>
+          <nav aria-label="Table of contents">
+            <ul>
+              {tocHeadings.map((heading) => (
+                <li class={heading.depth === 3 ? 'toc-sub' : undefined}>
+                  <a href={`#${heading.slug}`}>{heading.text}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </details>
+      )
+    }
+
     <div class="prose">
       <Content />
     </div>
   </article>
 
-  <p style="margin-top: 2.5rem;">
-    <a href="/posts">← Back to all posts</a>
+  {
+    (newerPost || olderPost) && (
+      <nav class="post-pager" aria-label="Adjacent posts">
+        <div>
+          {olderPost && (
+            <a class="pager-link" href={withBase(`/posts/${olderPost.id}/`)}>
+              <span class="pager-label">← Older</span>
+              <span class="pager-title">{olderPost.data.title}</span>
+            </a>
+          )}
+        </div>
+        <div class="pager-right">
+          {newerPost && (
+            <a class="pager-link" href={withBase(`/posts/${newerPost.id}/`)}>
+              <span class="pager-label">Newer →</span>
+              <span class="pager-title">{newerPost.data.title}</span>
+            </a>
+          )}
+        </div>
+      </nav>
+    )
+  }
+
+  <p style="margin-top: 2rem;">
+    <a href={withBase('/posts/')}>← Back to all posts</a>
   </p>
+
+  <script is:inline>
+    (() => {
+      document.querySelectorAll('.prose pre').forEach((pre) => {
+        if (pre.parentElement?.classList.contains('code-block')) return;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'code-block';
+        pre.parentNode?.insertBefore(wrapper, pre);
+        wrapper.appendChild(pre);
+
+        const lang = pre.getAttribute('data-language');
+        if (lang && lang !== 'plaintext') {
+          const badge = document.createElement('span');
+          badge.className = 'code-lang';
+          badge.textContent = lang;
+          wrapper.appendChild(badge);
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'copy-btn';
+        btn.textContent = 'Copy';
+        btn.setAttribute('aria-label', 'Copy code to clipboard');
+        btn.addEventListener('click', async () => {
+          const code = pre.querySelector('code')?.innerText ?? pre.innerText;
+          try {
+            await navigator.clipboard.writeText(code);
+            btn.textContent = 'Copied';
+            btn.dataset.copied = 'true';
+            setTimeout(() => {
+              btn.textContent = 'Copy';
+              delete btn.dataset.copied;
+            }, 1600);
+          } catch {
+            btn.textContent = 'Failed';
+            setTimeout(() => {
+              btn.textContent = 'Copy';
+            }, 1600);
+          }
+        });
+        wrapper.appendChild(btn);
+      });
+
+      document.querySelectorAll('.prose table').forEach((table) => {
+        if (table.parentElement?.classList.contains('table-wrap')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'table-wrap';
+        table.parentNode?.insertBefore(wrap, table);
+        wrap.appendChild(table);
+      });
+    })();
+  </script>
 </BaseLayout>

@@ -1,6 +1,57 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import benchmarks from '../data/benchmarks.json';
+import rawBenchmarks from '../data/benchmarks.json';
+
+interface BenchmarkEntry {
+  engine: string;
+  model: string;
+  quant: string;
+  spec_mode: string;
+  prefill_tps: number | null;
+  prefill_speedup: number | null;
+  decode_tps: number | null;
+  decode_speedup: number | null;
+  aggregate_tps: number | null;
+  tok_per_s_per_w: number | null;
+  vram_gib: number | null;
+  rss_gib: number | null;
+  zero_swap_passed: boolean | null;
+  pass_rate_pct: number | null;
+  partial_coverage: boolean;
+  notes: string;
+}
+
+interface BenchmarkSnapshot {
+  title: string;
+  hardware: string;
+  updated_at: string;
+  is_placeholder: boolean;
+  baseline_label: string | null;
+  fairness_verified: boolean | null;
+  entries: BenchmarkEntry[];
+}
+
+const benchmarks = rawBenchmarks as BenchmarkSnapshot;
+const entries = benchmarks.entries;
+
+const fmtNum = (val: number | null, digits = 1): string =>
+  val === null || Number.isNaN(val)
+    ? '—'
+    : val.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+const fmtSpeedup = (val: number | null): string =>
+  val === null || Number.isNaN(val) ? '' : `${val.toFixed(2)}×`;
+
+const decodeEntries = entries.filter((e) => e.decode_tps !== null && e.decode_tps > 0);
+const prefillEntries = entries.filter((e) => e.prefill_tps !== null && e.prefill_tps > 0);
+const vramEntries = entries.filter((e) => e.vram_gib !== null && e.vram_gib > 0);
+
+const maxDecode = Math.max(...decodeEntries.map((e) => e.decode_tps ?? 0), 1);
+const maxPrefill = Math.max(...prefillEntries.map((e) => e.prefill_tps ?? 0), 1);
+const maxVram = Math.max(...vramEntries.map((e) => e.vram_gib ?? 0), 1);
+const hasCharts =
+  !benchmarks.is_placeholder &&
+  (decodeEntries.length > 0 || prefillEntries.length > 0 || vramEntries.length > 0);
 ---
 
 <BaseLayout title="Benchmarks" description="Reproducible local LLM inference benchmark snapshots.">
@@ -9,43 +60,200 @@ import benchmarks from '../data/benchmarks.json';
     可复现的本地推理基准快照（数据源：<code>infer-bench</code> 公开导出）。
   </p>
 
-  <p class="muted mono" style="font-size: 0.84rem;">
-    Hardware: {benchmarks.hardware} · Updated: {benchmarks.updated_at}
-    {benchmarks.is_placeholder && ' · [Placeholder data — replace via infer-bench export]'}
-  </p>
+  <div class="kpi-strip">
+    <div class="kpi-item">
+      <span class="kpi-label">Hardware</span>
+      <span class="kpi-value" style="font-size: 0.88rem;">{benchmarks.hardware}</span>
+    </div>
+    <div class="kpi-item">
+      <span class="kpi-label">Engines</span>
+      <span class="kpi-value">{entries.length}</span>
+    </div>
+    <div class="kpi-item">
+      <span class="kpi-label">Fairness Audit</span>
+      <span class="kpi-value">
+        {
+          benchmarks.fairness_verified === true ? (
+            <span class="badge badge-open">VERIFIED</span>
+          ) : benchmarks.fairness_verified === false ? (
+            <span class="badge badge-warn">UNVERIFIED</span>
+          ) : (
+            <span class="badge badge-warn">PENDING</span>
+          )
+        }
+      </span>
+    </div>
+    <div class="kpi-item">
+      <span class="kpi-label">Updated</span>
+      <span class="kpi-value mono">{benchmarks.updated_at}</span>
+    </div>
+  </div>
 
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Engine</th>
-        <th>Model / Quant</th>
-        <th>Prefill (tok/s)</th>
-        <th>Decode (tok/s)</th>
-        <th>Peak VRAM</th>
-        <th>Notes</th>
-      </tr>
-    </thead>
-    <tbody>
-      {
-        benchmarks.entries.map((row) => (
-          <tr>
-            <td class="mono">{row.engine}</td>
-            <td>{row.model}</td>
-            <td class="mono">{row.prefill_tps}</td>
-            <td class="mono">{row.decode_tps}</td>
-            <td class="mono">{row.vram_gb}</td>
-            <td class="muted">{row.notes}</td>
-          </tr>
-        ))
-      }
-    </tbody>
-  </table>
+  {
+    benchmarks.is_placeholder && (
+      <div class="callout">
+        <p>
+          <strong>Placeholder snapshot</strong> — 当前为数据结构占位，待正式单卡基准复核后替换。
+        </p>
+        <p class="muted mono" style="font-size: 0.82rem;">
+          python3 scripts/sync_public.py --bench &lt;comparison.json&gt;
+        </p>
+      </div>
+    )
+  }
+
+  {
+    hasCharts && (
+      <section class="bench-charts" aria-label="Benchmark visual comparison">
+        {decodeEntries.length > 0 && (
+          <div class="chart-card">
+            <h3>Mean Decode Throughput (tok/s)</h3>
+            {decodeEntries.map((row) => {
+              const pct = Math.max(4, Math.round(((row.decode_tps ?? 0) / maxDecode) * 100));
+              const isBase = benchmarks.baseline_label === row.engine;
+              return (
+                <div class="bar-row">
+                  <div class="bar-head">
+                    <span class="bar-label" title={row.engine}>{row.engine}</span>
+                    <span class="bar-val">
+                      {fmtNum(row.decode_tps, 1)} tok/s
+                      {row.decode_speedup && !isBase ? ` (${fmtSpeedup(row.decode_speedup)})` : ''}
+                    </span>
+                  </div>
+                  <div class="bar-track">
+                    <div class={`bar-fill ${isBase ? 'is-baseline' : ''}`} style={`width: ${pct}%`} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {prefillEntries.length > 0 && (
+          <div class="chart-card">
+            <h3>Salted Prefill Throughput (tok/s)</h3>
+            {prefillEntries.map((row) => {
+              const pct = Math.max(4, Math.round(((row.prefill_tps ?? 0) / maxPrefill) * 100));
+              const isBase = benchmarks.baseline_label === row.engine;
+              return (
+                <div class="bar-row">
+                  <div class="bar-head">
+                    <span class="bar-label" title={row.engine}>{row.engine}</span>
+                    <span class="bar-val">
+                      {fmtNum(row.prefill_tps, 0)} tok/s
+                      {row.prefill_speedup && !isBase ? ` (${fmtSpeedup(row.prefill_speedup)})` : ''}
+                    </span>
+                  </div>
+                  <div class="bar-track">
+                    <div class={`bar-fill ${isBase ? 'is-baseline' : ''}`} style={`width: ${pct}%`} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {vramEntries.length > 0 && (
+          <div class="chart-card">
+            <h3>Peak VRAM Footprint (GiB, lower is better)</h3>
+            {vramEntries.map((row) => {
+              const pct = Math.max(4, Math.round(((row.vram_gib ?? 0) / maxVram) * 100));
+              const isBase = benchmarks.baseline_label === row.engine;
+              return (
+                <div class="bar-row">
+                  <div class="bar-head">
+                    <span class="bar-label" title={row.engine}>{row.engine}</span>
+                    <span class="bar-val">
+                      {fmtNum(row.vram_gib, 2)} GiB
+                      {row.rss_gib !== null ? ` · RSS ${fmtNum(row.rss_gib, 1)} GiB` : ''}
+                    </span>
+                  </div>
+                  <div class="bar-track">
+                    <div class={`bar-fill ${isBase ? 'is-baseline' : ''}`} style={`width: ${pct}%`} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    )
+  }
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Engine</th>
+          <th>Model / Quant</th>
+          <th class="num">Prefill (tok/s)</th>
+          <th class="num">Decode (tok/s)</th>
+          <th class="num">Peak Agg</th>
+          <th class="num">VRAM (GiB)</th>
+          <th>Zero-Swap</th>
+          <th class="num">Eval Pass</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          entries.map((row) => (
+            <tr>
+              <td class="mono">
+                {row.engine}
+                {row.partial_coverage && <span class="badge badge-warn" style="margin-left: 0.35rem;">PARTIAL</span>}
+              </td>
+              <td>
+                <div>{row.model}</div>
+                {row.quant && row.quant !== 'TBD' && (
+                  <div class="muted mono" style="font-size: 0.78rem;">
+                    {row.quant}{row.spec_mode && row.spec_mode !== 'off' ? ` · ${row.spec_mode}` : ''}
+                  </div>
+                )}
+              </td>
+              <td class="num">
+                {fmtNum(row.prefill_tps, 0)}
+                {row.prefill_speedup && row.prefill_speedup !== 1 ? (
+                  <div class="muted" style="font-size: 0.76rem;">{fmtSpeedup(row.prefill_speedup)}</div>
+                ) : null}
+              </td>
+              <td class="num">
+                {fmtNum(row.decode_tps, 1)}
+                {row.decode_speedup && row.decode_speedup !== 1 ? (
+                  <div class="muted" style="font-size: 0.76rem;">{fmtSpeedup(row.decode_speedup)}</div>
+                ) : null}
+              </td>
+              <td class="num">{fmtNum(row.aggregate_tps, 1)}</td>
+              <td class="num">
+                {fmtNum(row.vram_gib, 2)}
+                {row.rss_gib !== null && (
+                  <div class="muted" style="font-size: 0.76rem;">RSS {fmtNum(row.rss_gib, 1)}</div>
+                )}
+              </td>
+              <td>
+                {row.zero_swap_passed === true ? (
+                  <span class="badge badge-open">PASS</span>
+                ) : row.zero_swap_passed === false ? (
+                  <span class="badge badge-fail">FAIL</span>
+                ) : (
+                  <span class="muted">—</span>
+                )}
+              </td>
+              <td class="num">{row.pass_rate_pct !== null ? `${fmtNum(row.pass_rate_pct, 1)}%` : '—'}</td>
+              <td class="muted">{row.notes || '—'}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
 
   <section class="section">
     <h2>Methodology</h2>
     <p class="muted">
-      All formal runs enforce deterministic sampling, salted prefixes (to avoid accidental cache
-      hits during prefill sweeps), zero-swap host memory telemetry, and per-run GPU isolation.
+      All formal runs enforce deterministic sampling, salted prefixes (to prevent accidental prefix
+      cache hits during prefill sweeps), zero-swap host memory telemetry (<code>pswpout == 0</code>),
+      power-cap &amp; governor fairness audits, and per-run GPU isolation.
     </p>
   </section>
 </BaseLayout>

@@ -1,23 +1,46 @@
 {
+  "title": "Single-GPU Local LLM Inference Snapshot",
   "hardware": "RTX 5060 Ti 16 GB (sm_120) · 30 GiB Host RAM",
   "updated_at": "2026-12-21",
   "is_placeholder": true,
+  "baseline_label": null,
+  "fairness_verified": null,
   "entries": [
     {
-      "engine": "inferd (C++20/CUDA)",
-      "model": "TBD (replace with infer-bench export)",
-      "prefill_tps": "—",
-      "decode_tps": "—",
-      "vram_gb": "—",
-      "notes": "Placeholder slot for formal infer-bench run"
+      "engine": "Custom Engine (C++20/CUDA)",
+      "model": "TBD",
+      "quant": "TBD",
+      "spec_mode": "off",
+      "prefill_tps": null,
+      "prefill_speedup": null,
+      "decode_tps": null,
+      "decode_speedup": null,
+      "aggregate_tps": null,
+      "tok_per_s_per_w": null,
+      "vram_gib": null,
+      "rss_gib": null,
+      "zero_swap_passed": null,
+      "pass_rate_pct": null,
+      "partial_coverage": false,
+      "notes": "Placeholder slot — sync via infer-bench comparison.json"
     },
     {
-      "engine": "vLLM (baseline)",
-      "model": "TBD (replace with infer-bench export)",
-      "prefill_tps": "—",
-      "decode_tps": "—",
-      "vram_gb": "—",
-      "notes": "Placeholder slot for formal infer-bench baseline"
+      "engine": "Baseline (vLLM / llama.cpp)",
+      "model": "TBD",
+      "quant": "TBD",
+      "spec_mode": "off",
+      "prefill_tps": null,
+      "prefill_speedup": null,
+      "decode_tps": null,
+      "decode_speedup": null,
+      "aggregate_tps": null,
+      "tok_per_s_per_w": null,
+      "vram_gib": null,
+      "rss_gib": null,
+      "zero_swap_passed": null,
+      "pass_rate_pct": null,
+      "partial_coverage": false,
+      "notes": "Placeholder baseline slot"
     }
   ]
 }
