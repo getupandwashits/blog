@@ -34,5 +34,7 @@ npm run gate
 
 ## 部署（二选一，仓库代码通用）
 
-1. **Cloudflare Pages（推荐）**：关联 GitHub 仓库 → Build command 填 `npm run gate`，Output directory 填 `dist`（如有自定义域名或子路径可设环境变量 `SITE_URL=https://your.domain`、`SITE_BASE=/`）。
+1. **Cloudflare Pages（推荐）**：已预置 `.node-version`（Node 22）、`public/_headers`（安全头与 `/_astro/*` 长期缓存）、`wrangler.jsonc` 及 `CF_PAGES_URL` 自动识别。
+   - **Git 集成部署**：在 Cloudflare Dashboard 关联 GitHub 仓库 → Build command 填 `npm run gate`，Build output directory 填 `dist`（绑定自定义域名后在环境变量设 `SITE_URL=https://your.domain`）。
+   - **CLI 直传部署**：执行 `npm run gate && npx wrangler pages deploy dist`。
 2. **GitHub Pages**：将本仓推送为 `getupandwashits/getupandwashits.github.io`（或项目页仓库并设 Repository Variable `SITE_BASE=/blog`），在仓库 `Settings -> Pages` 将 Source 改为 `GitHub Actions`，推送 `main` 自动上线。

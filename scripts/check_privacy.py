@@ -15,6 +15,7 @@ import sys
 
 BLOG_ROOT = Path(__file__).resolve().parent.parent
 SCAN_DIR_NAMES = ("src", "public")
+SCAN_FILENAMES = frozenset({"_headers", "_redirects"})
 SCAN_EXTS = frozenset(
     {
         ".md",
@@ -147,7 +148,9 @@ def scan(root: Path = BLOG_ROOT) -> list[str]:
             if path.is_symlink():
                 violations.append(f"{rel}: [symlink] symlinks are forbidden in public site directories")
                 continue
-            if not path.is_file() or path.suffix.lower() not in SCAN_EXTS:
+            if not path.is_file() or (
+                path.suffix.lower() not in SCAN_EXTS and path.name not in SCAN_FILENAMES
+            ):
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
             violations.extend(scan_text_lines(text, rel))

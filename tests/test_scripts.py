@@ -38,7 +38,15 @@ class CheckPrivacyTests(unittest.TestCase):
                 ),
             )
             self._write(root, "public/favicon.svg", "<svg></svg>\n")
+            self._write(root, "public/_headers", "/*\n  X-Content-Type-Options: nosniff\n")
             self.assertEqual(check_privacy.scan(root), [])
+
+    def test_scans_cloudflare_headers_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write(root, "public/_headers", "# /home/alice/secret\n")
+            violations = check_privacy.scan(root)
+            self.assertTrue(any("_headers" in v for v in violations))
 
     def test_detects_local_paths_across_os(self) -> None:
         samples = [

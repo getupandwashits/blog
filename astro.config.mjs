@@ -3,9 +3,13 @@ import sitemap from '@astrojs/sitemap';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 
-// Defaults work for both GitHub Pages (https://getupandwashits.github.io)
-// and Cloudflare Pages (override via SITE_URL env var if using a custom domain).
-const site = process.env.SITE_URL || 'https://getupandwashits.github.io';
+// Priority: explicit SITE_URL (custom domain / production override)
+// -> Cloudflare Pages auto-injected CF_PAGES_URL
+// -> GitHub Pages default.
+const site =
+  process.env.SITE_URL ||
+  process.env.CF_PAGES_URL ||
+  'https://getupandwashits.github.io';
 const base = process.env.SITE_BASE || '/';
 
 export default defineConfig({
