@@ -28,36 +28,40 @@ const tags = getTagCounts(posts);
     )
   }
 
-  <ul class="post-list">
-    {
-      posts.map((post) => {
-        const readMins = estimateReadingTime(post.body);
-        return (
-          <li class="post-item">
-            <div class="post-main">
-              <a class="post-title" href={withBase(`/posts/${post.id}/`)}>
-                {post.data.title}
-              </a>
-              <p class="muted post-desc">{post.data.description}</p>
-              {post.data.tags.length > 0 && (
-                <div class="tags">
-                  {post.data.tags.map((tag) => (
-                    <a class="tag" href={withBase(`/tags/${encodeURIComponent(tag)}/`)}>
-                      #{tag}
-                    </a>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div class="post-meta-col">
-              <time class="post-date" datetime={post.data.pubDate.toISOString()}>
-                {formatDate(post.data.pubDate)}
-              </time>
-              <span class="post-read-time">{readMins} min</span>
-            </div>
-          </li>
-        );
-      })
-    }
-  </ul>
+  {
+    posts.length === 0 ? (
+      <p class="muted">No posts published yet.</p>
+    ) : (
+      <ul class="post-list">
+        {posts.map((post) => {
+          const readMins = estimateReadingTime(post.body);
+          return (
+            <li class="post-item">
+              <div class="post-main">
+                <a class="post-title" href={withBase(`/posts/${post.id}/`)}>
+                  {post.data.title}
+                </a>
+                <p class="muted post-desc">{post.data.description}</p>
+                {post.data.tags.length > 0 && (
+                  <div class="tags">
+                    {post.data.tags.map((tag) => (
+                      <a class="tag" href={withBase(`/tags/${encodeURIComponent(tag)}/`)}>
+                        #{tag}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div class="post-meta-col">
+                <time class="post-date" datetime={post.data.pubDate.toISOString()}>
+                  {formatDate(post.data.pubDate)}
+                </time>
+                <span class="post-read-time">{readMins} min</span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    )
+  }
 </BaseLayout>
