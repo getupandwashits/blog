@@ -6,8 +6,6 @@ One-way pull only: never mutates upstream source repositories.
             into src/data/opensource.json (strictly public fields only).
   2) --post <src.md> --slug <slug>: copy a local Markdown note into
             src/content/posts/<slug>.md with draft: true for manual review.
-  3) --bench <comparison.json>: convert an infer-bench comparison.json export
-            into src/data/benchmarks.json (strictly public numeric metrics only).
 """
 
 from __future__ import annotations
@@ -38,14 +36,6 @@ def _normalize_date(value: object) -> str:
     if isinstance(value, date):
         return value.isoformat()
     return str(value or "").strip()
-
-
-def _as_float(value: object, digits: int = 3) -> float | None:
-    if isinstance(value, bool) or value is None:
-        return None
-    if isinstance(value, (int, float)):
-        return round(float(value), digits)
-    return None
 
 
 def sync_prs(prs_dir: Path, out_path: Path) -> int:
@@ -180,93 +170,6 @@ def import_post_draft(
     return 0
 
 
-def sync_benchmarks(
-    comparison_path: Path,
-    out_path: Path,
-    hardware: str,
-    bench_title: str,
-) -> int:
-    if not comparison_path.is_file():
-        print(f"[sync_public] ERROR: comparison JSON not found: {comparison_path}", file=sys.stderr)
-        return 1
-
-    try:
-        raw = json.loads(comparison_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"[sync_public] ERROR: failed to read {comparison_path}: {exc}", file=sys.stderr)
-        return 1
-
-    engines = raw.get("engines")
-    if not isinstance(engines, list) or not engines:
-        print("[sync_public] ERROR: comparison JSON contains no 'engines' list", file=sys.stderr)
-        return 1
-
-    env_audit = raw.get("env_audit") if isinstance(raw.get("env_audit"), dict) else {}
-    fairness_verified: bool | None = None
-    if isinstance(env_audit.get("verified"), bool) and isinstance(env_audit.get("fair"), bool):
-        fairness_verified = bool(env_audit["verified"] and env_audit["fair"])
-
-    entries: list[dict[str, object]] = []
-    latest_date = ""
-    for item in engines:
-        if not isinstance(item, dict):
-            continue
-        ts = str(item.get("timestamp_utc", "")).strip()
-        if len(ts) >= 10 and ts[:10] > latest_date:
-            latest_date = ts[:10]
-
-        decode_cov = item.get("decode_coverage") if isinstance(item.get("decode_coverage"), dict) else {}
-        prefill_cov = item.get("prefill_coverage") if isinstance(item.get("prefill_coverage"), dict) else {}
-        partial = bool(decode_cov.get("partial") or prefill_cov.get("partial"))
-
-        notes_parts: list[str] = []
-        cold_start = _as_float(item.get("cold_start_s"), 2)
-        if cold_start is not None:
-            notes_parts.append(f"cold start {cold_start:.2f}s")
-        tok_w = _as_float(item.get("mean_tok_per_s_per_w"), 2)
-        if tok_w is not None:
-            notes_parts.append(f"{tok_w:.2f} tok/s/W")
-        if partial:
-            notes_parts.append("partial workload coverage")
-
-        entries.append(
-            {
-                "engine": str(item.get("label") or item.get("name") or "unknown").strip(),
-                "model": str(item.get("model") or "unknown").strip(),
-                "quant": str(item.get("quant") or "").strip(),
-                "spec_mode": str(item.get("spec_mode") or "off").strip(),
-                "prefill_tps": _as_float(item.get("mean_prefill_tok_s"), 1),
-                "prefill_speedup": _as_float(item.get("prefill_speedup_vs_baseline"), 2),
-                "decode_tps": _as_float(item.get("mean_decode_tok_s"), 1),
-                "decode_speedup": _as_float(item.get("decode_speedup_vs_baseline"), 2),
-                "aggregate_tps": _as_float(item.get("max_aggregate_tok_s"), 1),
-                "tok_per_s_per_w": tok_w,
-                "vram_gib": _as_float(item.get("peak_vram_gib"), 2),
-                "rss_gib": _as_float(item.get("peak_rss_gib"), 2),
-                "zero_swap_passed": (
-                    item.get("zero_swap_passed") if isinstance(item.get("zero_swap_passed"), bool) else None
-                ),
-                "pass_rate_pct": _as_float(item.get("overall_pass_rate_pct"), 1),
-                "partial_coverage": partial,
-                "notes": " · ".join(notes_parts),
-            }
-        )
-
-    payload = {
-        "title": bench_title,
-        "hardware": hardware,
-        "updated_at": latest_date or date.today().isoformat(),
-        "is_placeholder": False,
-        "baseline_label": str(raw["baseline_label"]).strip() if raw.get("baseline_label") else None,
-        "fairness_verified": fairness_verified,
-        "entries": entries,
-    }
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"[sync_public] OK: exported {len(entries)} benchmark engine(s) -> {out_path}")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="One-way public data exporter for the blog")
     parser.add_argument("--prs", action="store_true", help="Sync public PRs from vllm-upstream-prs")
@@ -274,20 +177,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--post", type=Path, help="Import a local markdown note as a draft post")
     parser.add_argument("--slug", help="Output slug for --post (e.g. inferd-kv-offload)")
     parser.add_argument("--title", help="Optional title override for --post")
-    parser.add_argument("--bench", type=Path, help="Import an infer-bench comparison.json snapshot")
-    parser.add_argument(
-        "--hardware",
-        default="RTX 5060 Ti 16 GB (sm_120) · 30 GiB Host RAM",
-        help="Public hardware summary label for --bench",
-    )
-    parser.add_argument(
-        "--bench-title",
-        default="Single-GPU Local LLM Inference Snapshot",
-        help="Public snapshot title for --bench",
-    )
     args = parser.parse_args(argv)
 
-    if not args.prs and not args.post and not args.bench:
+    if not args.prs and not args.post:
         parser.print_help()
         return 1
 
@@ -300,15 +192,6 @@ def main(argv: list[str] | None = None) -> int:
             print("[sync_public] ERROR: --slug is required with --post", file=sys.stderr)
             return 1
         rc = import_post_draft(args.post, args.slug, args.title)
-        if rc != 0:
-            return rc
-    if args.bench:
-        rc = sync_benchmarks(
-            args.bench,
-            BLOG_ROOT / "src/data/benchmarks.json",
-            hardware=args.hardware,
-            bench_title=args.bench_title,
-        )
         if rc != 0:
             return rc
     return 0

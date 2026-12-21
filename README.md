@@ -8,7 +8,6 @@
 | :--- | :--- |
 | `src/content/posts/` | Markdown 技术文章（`draft: true` 不发布，支持 Shiki 代码高亮与 KaTeX 公式） |
 | `src/data/opensource.json` | 上游公开 PR 快照（由 `npm run sync:prs` 从 `vllm-upstream-prs` 单向生成） |
-| `src/data/benchmarks.json` | 推理基准公开快照（由 `infer-bench` 实测导出后更新） |
 | `scripts/sync_public.py` | 本地单向只读导出脚本（拉取公开 PR / 导入文章草稿） |
 | `scripts/check_privacy.py` | 发布前隐私与内部路径泄露扫描门禁 |
 | `.github/workflows/deploy.yml` | GitHub Pages 自动部署（Cloudflare Pages 零配置通用） |
@@ -24,9 +23,6 @@ npm run sync:prs
 
 # 从本地笔记导入一篇待审草稿（默认 draft: true，人工脱敏后再发布）
 python3 scripts/sync_public.py --post /path/to/note.md --slug my-post-slug
-
-# 从 infer-bench comparison.json 单向导入公开基准快照
-python3 scripts/sync_public.py --bench /path/to/comparison.json
 
 # 发布前门禁（脚本单测 + 隐私扫描 + Astro 类型检查 + 静态构建）
 npm run gate
