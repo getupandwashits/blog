@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "astro check && astro build",
+    "build": "astro sync --force && astro check && astro build --force",
     "preview": "astro preview",
     "sync:prs": "python3 scripts/sync_public.py --prs",
     "test:scripts": "python3 -m unittest discover -s tests -v",
