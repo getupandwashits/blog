@@ -6,17 +6,13 @@ tags: ["ai-infra", "cuda", "inference-engine", "benchmark", "blackwell"]
 draft: false
 ---
 
-最近的新开源模型结构越来越不按常理出牌：一边是混合线性注意力（GDN）+ 稀疏注意力（QSA）+ 超连接 + 超大 N-gram PLE 词表，另一边是把 24 个物理层循环跑成 48 层的 Looped MoE，加上原生 NVFP4 / MXFP8 混合权重。
-
-把这类 26B–35B 稀疏模型塞进一张 **RTX 5060 Ti 16 GB（`sm_120f`）+ 30 GiB RAM** 的消费级主机，通用推理框架基本都会在同一个地方翻车：要么显存压线、主机内存把系统 Swap 挤爆，要么并发一上来就掉速、长上下文直接崩掉。
-
-我干脆用纯 **C++20 / CUDA** 分别从零写了两套专用引擎——跑 `Qwen4-35B-A3B` 的 **`qwen4-infer`（Gen-5）**，和跑 `Inkling-2-Mini` 的 **`inklingd`（Gen-8）**，并用同一套 `infer-bench` 做了同机同条件评测。下面只记最核心的结果、关键技术路径和四条踩坑总结。
+在单卡 **RTX 5060 Ti 16 GB（`sm_120f`）+ 30 GiB Host RAM** 约束下，针对 `Qwen4-35B-A3B` 与 `Inkling-2-Mini` 分别以纯 C++20 / CUDA 实现了两套专用推理引擎：**`qwen4-infer`（Gen-5）** 与 **`inklingd`（Gen-8）**。本报告记录两套引擎在统一框架 `infer-bench` 下的实测结果、核心实现要点及工程经验。
 
 ---
 
 ## 评测结果总览
 
-所有引擎都在同一台机器上串行实测（RTX 5060 Ti 16 GB 锁定 `150 W`、Ryzen 5 9600X、30 GiB DDR5）。为了不看虚高跑分，测试强制开了三道硬门槛：**Prefill 每次加随机盐防前缀缓存**、**Decode 校验比特级确定性**、**全程监控 VRAM 与零 Swap（`pswpout == 0`）**，外加 40 题 Coding / Math / Tool / 长上下文 RULER 能力集。
+所有引擎在同一硬件与一致约束下串行实测（RTX 5060 Ti 16 GB 锁定 `150 W`、Ryzen 5 9600X、30 GiB DDR5）。测试项包含：加盐防前缀缓存 Prefill（`2K–32K`）、比特级确定性 Decode、Shared-8K 固定并发（`BS=1..8`）、40 题能力与长上下文 RULER 评测，以及显存上限与零 Swap（`pswpout == 0`）门禁。
 
 | 引擎（模型） | Decode 均值 | Prefill 均值 / 峰值 | Shared-8K 并发峰值 | 40 题通过率 (退化) | 峰值 VRAM / RSS | 零 Swap 门禁 |
 |---|---:|---:|---:|---:|---:|---|
@@ -27,15 +23,13 @@ draft: false
 | `Basalt v0.10.0` (`Inkling-2-Mini`) | 116.3 tok/s | 4,015 / 4,385 tok/s | 96.7 tok/s (`BS=1`) | **75.0%** (0) | 15.88 / 13.86 GiB | FAIL (`+70 MiB`) |
 | `Strata-Inkling` (`SQ-15` / `NVFP4`) | 42.8 / 43.0 tok/s | 1,278 / 613 tok/s | 30.2 / 19.8 tok/s | 67.5% / 65.9% (1) | 15.92 / 15.61 GiB | FAIL (`+2.1–2.8 GiB`) |
 
-两边的共同结论很直接：**`qwen4-infer` 和 `inklingd` 分别是各自赛道里唯一过得了「16 GB 显存 + 零 Swap」部署红线的引擎**，并且都支持休眠释放显存与 8–11 秒自动唤醒。
+实测结论：在两个赛道中，`qwen4-infer` 与 `inklingd` 均为**唯一通过 16 GB 显存上限与零 Swap 门禁**的引擎，在 Prefill、Decode 均值与多并发吞吐上均领先现有基线，并支持休眠释放显存与 8–11 秒透明唤醒。
 
 ---
 
-## 一、`qwen4-infer`（Gen-5）：把 35B MoE 全塞进 16 GB
+## 一、`qwen4-infer`（Gen-5）：16 GB 全常驻方案
 
-`Qwen4-35B-A3B` 是 30 层 GDN 线性注意力 + 10 层 QSA 稀疏注意力 + 256 选 8 MoE，外带 4-way 超连接、`blk.1` 超大 N-gram PLE 词表和 248K 大词表。它最大的麻烦在于：MoE 专家稍不留神就爆 16 GB，而单步 Decode 84% 的带宽反而被 Dense 权重和 248K `lm_head` 吃掉。
-
-关键技术路径主要有五块：
+核心目标是消除 MoE 专家 PCIe 卸载与 248K 大词表带宽瓶颈，在 16 GB 显存内实现单流高速与多并发稳定。关键实现要点：
 
 1. **EXL3-v3 全常驻 + 混合精度守卫**
    - 256 个专家全部用 EXL3-v3 Trellis 编码压进显存，彻底不做 PCIe 专家换入换出；Dense / 超连接走 NVFP4 与 MXFP8，但对短 Prefill（`M < 256`）切回 W4A16、Router 保留高精度，避免激活量化带偏输出。
@@ -55,11 +49,9 @@ draft: false
 
 ---
 
-## 二、`inklingd`（Gen-8）：原生分层 + 48 轮循环架构
+## 二、`inklingd`（Gen-8）：原生分层与循环算子方案
 
-`Inkling-2-Mini` 完全是另一套思路：24 个物理层循环跑成 **48 次虚拟访问**，官方原生权重（`L0–19 NVFP4 + L20–23 MXFP8 + BF16 干路`）本身就有 **18.18 GiB**，天然大于 16 GB 显存，外加 607 MiB 的 DSpark 投机头。如果强行重训压成低比特 GGUF，循环层的数值会直接炸掉（实测 `llama.cpp IQ3_S` 复读退化 36 次、长文 RULER 掉到 0%）。
-
-所以 `inklingd` 走的是「直接吃官方原生权重 + 动态分层」的路线：
+面对 18.18 GiB 的官方原生权重（超出 16 GB 显存，且低比特重训易引发数值退化，实测 `llama.cpp IQ3_S` 出现 36 次退化、RULER 0%），`inklingd` 采用直接消费官方权重与动态分层的实现路线。关键实现要点：
 
 1. **原生无重训分层（`native_tiered`）+ 提前预取**
    - 直接读官方 SafeTensors：把紧凑的 `L0–19 NVFP4` 专家全放 GPU，只把 `L20–23 MXFP8` 交给 O(1) GPU LRU 缓存和主机内存。
