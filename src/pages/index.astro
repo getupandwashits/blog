@@ -13,7 +13,7 @@ const featuredPrs = [...mergedPrs, ...activePrs].slice(0, 5);
 
 <BaseLayout>
   <section>
-    <h1>AI Infra &amp; LLM Inference Notes</h1>
+    <h1>AI Infra &amp; Agent Engineering Notes</h1>
     <p class="lead">
       {SITE.description}
     </p>
@@ -68,21 +68,21 @@ const featuredPrs = [...mergedPrs, ...activePrs].slice(0, 5);
     </div>
     <div class="card-grid">
       <div class="card">
-        <h3>Inference Runtimes</h3>
+        <h3>推理优化</h3>
         <p>
-          C++20 / CUDA serving engines, paged KV cache, radix prefix reuse, and continuous batching on consumer Blackwell GPUs.
+          大模型推理引擎、GPU / NPU 算子与运行时性能调优、低比特量化，以及面向吞吐与尾延迟的系统级剖析。
         </p>
       </div>
       <div class="card">
-        <h3>Reproducible Benchmarks</h3>
+        <h3>RSI &amp; Agent Harness</h3>
         <p>
-          Fair latency, throughput, and VRAM/swap telemetry comparing custom engines against vLLM and llama.cpp.
+          面向长程自主研发（RSI）的多 Agent 协作框架、按角色隔离上下文、跨家族冷审与实验闭环（<a href="https://github.com/getupandwashits/agent-blinders" target="_blank" rel="noopener noreferrer">agent-blinders</a>）。
         </p>
       </div>
       <div class="card">
-        <h3>Upstream Open Source</h3>
+        <h3>开源与工程工具</h3>
         <p>
-          Bugfixes and runtime optimizations across vLLM, vLLM-Ascend, vLLM-Omni, and SGLang.
+          vLLM 生态上游性能优化与 Bugfix，以及围绕编辑器、浏览器与日常研发工作流打磨的轻量化效率工具。
         </p>
       </div>
     </div>
