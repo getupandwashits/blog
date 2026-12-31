@@ -1,0 +1,450 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 762" width="1120" height="762" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">agent-blinders 架构全景图</title>
+  <desc id="svg-desc">agent-blinders 主线调度架构全景图：常绿主线作为统一调度入口，协调调研子线（含不可变 refs/sources/）、并行干活子线与跨家族冷审子线（严格 JSON 回执直落盘并核实跨家族身份）三条隔绝对话的子线，通过 blinders coop 与协作主线跨仓协同，读写单主题 ADR（主线写入 docs/adr/）并只读复盘实验台账（合入门禁代码自动记录，模型只读），触发合入门禁更新干净主分支，无阻塞携严格 JSON 交接单向新主线交棒并在新代开局并行前向对抗调研与后向冷整理，底部展示五大核心设计准则与底层控制工具。</desc>
+  <style>
+    :root {
+      --canvas-bg: #f8fafc;
+      --canvas-border: #e2e8f0;
+      --divider: #e2e8f0;
+      --card-bg: #ffffff;
+      --card-stack-bg: #eef2ff;
+      --card-border: #cbd5e1;
+      --hub-tint: #f1f5f9;
+      --subzone-ledger-bg: #f0fdf4;
+      --subzone-adr-bg: #f0fdfa;
+      --principle-bg: #ffffff;
+      --footer-bg: #f1f5f9;
+      --footer-border: #cbd5e1;
+      --fg: #0f172a;
+      --body: #334155;
+      --muted: #475569;
+      --badge-bg: #f1f5f9;
+      --badge-border: #cbd5e1;
+      --badge-fg: #1e293b;
+      --pill-bg: #ffffff;
+      --sub-bg: #f8fafc;
+      --main-stroke: #0f172a;
+      --info: #0284c7;
+      --primary: #4f46e5;
+      --warning: #d97706;
+      --success: #059669;
+      --return: #64748b;
+      --control: #0f766e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --canvas-bg: #0d1117;
+        --canvas-border: #30363d;
+        --divider: #21262d;
+        --card-bg: #161b22;
+        --card-stack-bg: #1c2138;
+        --card-border: #30363d;
+        --hub-tint: #1c2430;
+        --subzone-ledger-bg: #0d2219;
+        --subzone-adr-bg: #0d2124;
+        --principle-bg: #161b22;
+        --footer-bg: #161b22;
+        --footer-border: #30363d;
+        --fg: #f0f6fc;
+        --body: #c9d1d9;
+        --muted: #8b949e;
+        --badge-bg: #21262d;
+        --badge-border: #30363d;
+        --badge-fg: #e6edf3;
+        --pill-bg: #0d1117;
+        --sub-bg: #0d1117;
+        --main-stroke: #e6edf3;
+        --info: #38bdf8;
+        --primary: #818cf8;
+        --warning: #fbbf24;
+        --success: #34d399;
+        --return: #8b949e;
+        --control: #2dd4bf;
+      }
+    }
+    text {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    }
+    .canvas-bg { fill: var(--canvas-bg); stroke: var(--canvas-border); stroke-width: 1.5; }
+    .divider { stroke: var(--divider); stroke-width: 1; }
+    .hdr-title { font-size: 16.5px; font-weight: 700; fill: var(--fg); }
+    .leg-box { fill: var(--card-bg); stroke: var(--card-border); stroke-width: 1; }
+    .leg-txt { font-size: 10.5px; font-weight: 400; fill: var(--body); }
+
+    .zone-label { font-size: 10px; font-weight: 600; fill: var(--muted); letter-spacing: 0.06em; }
+    .node-card { fill: var(--card-bg); stroke: var(--card-border); stroke-width: 1.4; }
+    .node-stack { fill: var(--card-stack-bg); stroke: var(--primary); stroke-opacity: 0.45; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .node-main { stroke: var(--main-stroke); stroke-width: 2; }
+    .hub-note { fill: var(--hub-tint); stroke: var(--card-border); stroke-width: 0.9; }
+    .hub-note-txt { font-size: 10px; font-weight: 400; fill: var(--muted); }
+    .node-next { fill: var(--card-bg); stroke: var(--main-stroke); stroke-width: 1.5; stroke-dasharray: 5 3; }
+    .node-research { stroke: var(--info); stroke-width: 1.6; }
+    .node-work { stroke: var(--primary); stroke-width: 1.9; }
+    .node-audit { stroke: var(--warning); stroke-width: 1.7; }
+    .node-gate { stroke: var(--success); stroke-width: 1.7; }
+    .node-memory { stroke: var(--card-border); stroke-width: 1.6; }
+    .subzone-ledger { fill: var(--subzone-ledger-bg); stroke: var(--success); stroke-width: 1.3; stroke-dasharray: 4.5 2.5; }
+    .subzone-adr { fill: var(--subzone-adr-bg); stroke: var(--control); stroke-width: 1.3; }
+    .node-coop-stack { fill: var(--hub-tint); stroke: var(--main-stroke); stroke-opacity: 0.35; stroke-width: 1.1; stroke-dasharray: 4 3; }
+    .node-coop { stroke: var(--main-stroke); stroke-width: 1.8; }
+
+    .node-title { font-size: 14px; font-weight: 700; fill: var(--fg); }
+    .subzone-title { font-size: 11.4px; font-weight: 700; fill: var(--fg); }
+    .node-role { font-size: 10px; font-weight: 400; fill: var(--muted); }
+    .node-bullet { font-size: 10.8px; font-weight: 400; fill: var(--body); }
+    .subzone-bullet { font-size: 10.4px; font-weight: 400; fill: var(--body); }
+    .badge-bg { fill: var(--badge-bg); stroke: var(--badge-border); stroke-width: 0.9; }
+    .badge-ledger-bg { fill: var(--card-bg); stroke: var(--success); stroke-width: 0.9; }
+    .badge-adr-bg { fill: var(--card-bg); stroke: var(--control); stroke-width: 0.9; }
+    .badge-txt { font-size: 9.6px; font-weight: 600; fill: var(--badge-fg); }
+    .badge-ledger-txt { font-size: 9.2px; font-weight: 600; fill: var(--success); }
+    .badge-adr-txt { font-size: 9.2px; font-weight: 600; fill: var(--control); }
+
+    .edge-weak { fill: none; stroke: var(--info); stroke-width: 2; stroke-dasharray: 6 4; }
+    .edge-strong { fill: none; stroke: var(--primary); stroke-width: 2.8; }
+    .edge-gate { fill: none; stroke: var(--warning); stroke-width: 2; }
+    .edge-pass { fill: none; stroke: var(--success); stroke-width: 2; }
+    .edge-coop { fill: none; stroke: var(--main-stroke); stroke-width: 1.8; }
+    .edge-return { fill: none; stroke: var(--return); stroke-width: 1.5; stroke-dasharray: 3 4; }
+
+    .mk-weak { fill: var(--info); }
+    .mk-strong { fill: var(--primary); }
+    .mk-gate { fill: var(--warning); }
+    .mk-pass { fill: var(--success); }
+    .mk-coop { fill: var(--main-stroke); }
+    .mk-return { fill: var(--return); }
+
+    .pill-weak-bg { fill: var(--pill-bg); stroke: var(--info); stroke-width: 1.2; }
+    .pill-weak-txt { font-size: 10.4px; font-weight: 700; fill: var(--info); }
+    .pill-strong-bg { fill: var(--pill-bg); stroke: var(--primary); stroke-width: 1.4; }
+    .pill-strong-txt { font-size: 10.4px; font-weight: 700; fill: var(--primary); }
+    .pill-gate-bg { fill: var(--pill-bg); stroke: var(--warning); stroke-width: 1.2; }
+    .pill-gate-txt { font-size: 9.2px; font-weight: 700; fill: var(--warning); }
+    .pill-pass-bg { fill: var(--pill-bg); stroke: var(--success); stroke-width: 1.2; }
+    .pill-pass-txt { font-size: 10px; font-weight: 700; fill: var(--success); }
+    .pill-coop-bg { fill: var(--pill-bg); stroke: var(--main-stroke); stroke-width: 1.2; }
+    .pill-coop-txt { font-size: 9.6px; font-weight: 700; fill: var(--main-stroke); }
+
+    .edge-sub-bg { fill: var(--sub-bg); fill-opacity: 0.96; }
+    .edge-sub { font-size: 9.8px; font-weight: 400; fill: var(--muted); }
+    .edge-sub-sm { font-size: 9.3px; font-weight: 400; fill: var(--muted); }
+
+    .sec-label { font-size: 11px; font-weight: 600; fill: var(--muted); letter-spacing: 0.06em; }
+    .prin-card { fill: var(--principle-bg); stroke: var(--card-border); stroke-width: 1.1; }
+    .prin-num { font-size: 10px; font-weight: 600; fill: var(--muted); }
+    .prin-title { font-size: 12px; font-weight: 700; fill: var(--fg); }
+    .prin-desc { font-size: 10.3px; font-weight: 400; fill: var(--body); }
+
+    .footer-bar { fill: var(--footer-bg); stroke: var(--footer-border); stroke-width: 1.1; stroke-dasharray: 4 3; }
+    .footer-strong { font-size: 11.2px; font-weight: 700; fill: var(--fg); }
+    .footer-txt { font-size: 11.2px; font-weight: 400; fill: var(--muted); }
+  </style>
+
+  <defs>
+    <marker id="arr-weak" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path class="mk-weak" d="M 1 1.5 L 9 5 L 1 8.5 z" />
+    </marker>
+    <marker id="arr-strong" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="mk-strong" d="M 0.8 1.2 L 9.2 5 L 0.8 8.8 z" />
+    </marker>
+    <marker id="arr-gate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path class="mk-gate" d="M 1 1.5 L 9 5 L 1 8.5 z" />
+    </marker>
+    <marker id="arr-pass" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path class="mk-pass" d="M 1 1.5 L 9 5 L 1 8.5 z" />
+    </marker>
+    <marker id="arr-coop" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path class="mk-coop" d="M 1 1.5 L 9 5 L 1 8.5 z" />
+    </marker>
+    <marker id="arr-return" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="mk-return" d="M 1 1.5 L 9 5 L 1 8.5 z" />
+    </marker>
+  </defs>
+
+  <!-- Outer Canvas -->
+  <rect class="canvas-bg" x="1" y="1" width="1118" height="760" rx="16" />
+
+  <!-- Header & Legend -->
+  <text class="hdr-title" x="24" y="34">agent-blinders 架构全景图</text>
+
+  <g transform="translate(578, 17)">
+    <rect class="leg-box" x="0" y="0" width="104" height="22" rx="11" />
+    <line class="edge-weak" x1="10" y1="11" x2="26" y2="11" />
+    <text class="leg-txt" x="31" y="14.5">弱上下文 (×3)</text>
+
+    <rect class="leg-box" x="112" y="0" width="104" height="22" rx="11" />
+    <line class="edge-strong" x1="122" y1="11" x2="138" y2="11" />
+    <text class="leg-txt" x="143" y="14.5">强上下文 (×1)</text>
+
+    <rect class="leg-box" x="224" y="0" width="90" height="22" rx="11" />
+    <line class="edge-gate" x1="234" y1="11" x2="250" y2="11" />
+    <text class="leg-txt" x="255" y="14.5">冷审回执</text>
+
+    <rect class="leg-box" x="322" y="0" width="90" height="22" rx="11" />
+    <line class="edge-pass" x1="332" y1="11" x2="348" y2="11" />
+    <text class="leg-txt" x="353" y="14.5">自动写入</text>
+
+    <rect class="leg-box" x="420" y="0" width="100" height="22" rx="11" />
+    <line class="edge-return" x1="430" y1="11" x2="446" y2="11" />
+    <text class="leg-txt" x="451" y="14.5">只读 / 回报</text>
+  </g>
+  <line class="divider" x1="20" y1="54" x2="1100" y2="54" />
+
+  <!-- Column Zone Labels -->
+  <text class="zone-label" x="20" y="74">持久化沉淀、门禁与协作主线（仅主线）</text>
+  <text class="zone-label" x="518" y="74" text-anchor="middle">唯一调度中枢</text>
+  <text class="zone-label" x="818" y="74">三条受控子线（隔绝对话，调度全经主线）</text>
+
+  <!-- LEFT ARROWS (Mainline <-> Hard-Coded Gate, Ledger & ADRs) -->
+
+  <!-- Ledger & ADRs <-> Mainline -->
+  <path class="edge-return" d="M 278 146 L 396 146" marker-start="url(#arr-return)" marker-end="url(#arr-return)" />
+  <rect class="edge-sub-bg" x="282" y="127" width="110" height="15" rx="3" />
+  <text class="edge-sub" x="337" y="138" text-anchor="middle">读台账 / 读写 ADR</text>
+  <text class="edge-sub-sm" x="337" y="159" text-anchor="middle">（台账只读、绑定版本）</text>
+
+  <!-- Merge Gate -> Experiment Ledger ONLY (Upper sub-zone) -->
+  <path class="edge-pass" d="M 244 308 L 244 299 Q 244 293, 250 293 L 329 293 Q 337 293, 337 285 L 337 186 Q 337 178, 329 178 L 276 178" marker-end="url(#arr-pass)" />
+  <rect class="pill-pass-bg" x="286" y="229" width="102" height="21" rx="10.5" />
+  <text class="pill-pass-txt" x="337" y="243" text-anchor="middle">代码自动记录</text>
+
+  <!-- Mainline -> Merge Gate -->
+  <path class="edge-pass" d="M 400 344 L 278 344" marker-end="url(#arr-pass)" />
+  <rect class="edge-sub-bg" x="285" y="325" width="104" height="15" rx="3" />
+  <text class="edge-sub" x="337" y="336" text-anchor="middle">触发合入 / 止损</text>
+  <text class="edge-sub-sm" x="337" y="358" text-anchor="middle">候选提交 + 已落盘回执</text>
+
+  <!-- Merge Gate -> Mainline -->
+  <path class="edge-pass" d="M 274 394 L 396 394" marker-end="url(#arr-pass)" />
+  <rect class="edge-sub-bg" x="279" y="376" width="116" height="15" rx="3" />
+  <text class="edge-sub-sm" x="337" y="387" text-anchor="middle">更新干净主分支 · 返回结果</text>
+
+  <!-- Mainline <-> Coop Mainlines -->
+  <path class="edge-coop" d="M 406 408 L 406 482 Q 406 498, 390 498 L 276 498" marker-start="url(#arr-coop)" marker-end="url(#arr-coop)" />
+  <rect class="pill-coop-bg" x="280" y="510" width="142" height="21" rx="10.5" />
+  <text class="pill-coop-txt" x="351" y="524" text-anchor="middle">跨仓协同 · 事件/租约/槽位</text>
+  <rect class="edge-sub-bg" x="286" y="535" width="130" height="15" rx="3" />
+  <text class="edge-sub-sm" x="351" y="546" text-anchor="middle">独立 coop_groups/ 状态隔离</text>
+
+  <!-- CENTER VERTICAL (Mainline -> Next-Gen Mainline) -->
+  <path class="edge-weak" d="M 518 404 L 518 514" marker-end="url(#arr-weak)" />
+  <rect class="pill-weak-bg" x="451" y="416" width="134" height="21" rx="10.5" />
+  <text class="pill-weak-txt" x="518" y="430" text-anchor="middle">弱上下文 · 仅事实</text>
+  <rect class="edge-sub-bg" x="415" y="442" width="206" height="34" rx="4" />
+  <text class="edge-sub-sm" x="518" y="455" text-anchor="middle">≤4 KiB 严格 JSON 交接单（含决策/临时开关）</text>
+  <text class="edge-sub-sm" x="518" y="470" text-anchor="middle">新代开局：对抗调研 + 冷整理（单主题 ADR）</text>
+
+  <!-- RIGHT ARROWS (Mainline <-> 3 Sub-lines) -->
+
+  <!-- 1a. Mainline -> Research -->
+  <path class="edge-weak" d="M 636 136 L 814 136" marker-end="url(#arr-weak)" />
+  <rect class="pill-weak-bg" x="660" y="110" width="134" height="21" rx="10.5" />
+  <text class="pill-weak-txt" x="727" y="124" text-anchor="middle">弱上下文 · 仅事实</text>
+  <text class="edge-sub" x="727" y="151" text-anchor="middle">问题/约束/已试（禁指定库）</text>
+
+  <!-- 1b. Research -> Mainline -->
+  <path class="edge-return" d="M 818 174 L 640 174" marker-end="url(#arr-return)" />
+  <text class="edge-sub" x="729" y="188" text-anchor="middle">调研简报（≤80 行）</text>
+  <text class="edge-sub-sm" x="729" y="201" text-anchor="middle">+ 择优沉淀 refs/sources/</text>
+
+  <!-- 2a. Mainline -> Parallel Workers xN -->
+  <path class="edge-strong" d="M 636 260 L 814 260" marker-end="url(#arr-strong)" />
+  <rect class="pill-strong-bg" x="660" y="234" width="134" height="21" rx="10.5" />
+  <text class="pill-strong-txt" x="727" y="248" text-anchor="middle">强上下文 · 强约束</text>
+  <text class="edge-sub" x="727" y="275" text-anchor="middle">参考基线 + 路径锁 + 本地门禁</text>
+
+  <!-- 2b. Parallel Workers xN -> Mainline -->
+  <path class="edge-return" d="M 818 310 L 640 310" marker-end="url(#arr-return)" />
+  <text class="edge-sub" x="729" y="325" text-anchor="middle">候选提交 / 3 次连败熔断</text>
+
+  <!-- 3a. Mainline -> Cold Audit -->
+  <path class="edge-weak" d="M 636 356 C 708 356, 742 442, 814 442" marker-end="url(#arr-weak)" />
+  <rect class="pill-weak-bg" x="660" y="374" width="134" height="21" rx="10.5" />
+  <text class="pill-weak-txt" x="727" y="388" text-anchor="middle">弱上下文 · 仅事实</text>
+  <rect class="edge-sub-bg" x="650" y="399" width="154" height="28" rx="4" />
+  <text class="edge-sub" x="727" y="410" text-anchor="middle">工作区路径 + 验收标准</text>
+  <text class="edge-sub" x="727" y="423" text-anchor="middle">+ 查偷删测试 + 只读探针事实</text>
+
+  <!-- 3b. Cold Audit -> Mainline (Direct-at-producer strict JSON receipt via SQLite identity check) -->
+  <path class="edge-gate" d="M 818 508 L 648 508 Q 630 508, 630 490 L 630 408" marker-end="url(#arr-gate)" />
+  <rect class="pill-gate-bg" x="638" y="497" width="176" height="22" rx="11" />
+  <text class="pill-gate-txt" x="726" y="511.5" text-anchor="middle">严格 JSON 回执直落盘（通过/硬伤）</text>
+  <text class="edge-sub-sm" x="726" y="533" text-anchor="middle">核实跨家族；主线读回执</text>
+  <text class="edge-sub-sm" x="726" y="547" text-anchor="middle">拍板合入 / 打回 / 止损</text>
+
+  <!-- 3c. Cold Audit -> Parallel Workers xN (Direct read-only code & diff inspection, NO chat access) -->
+  <path class="edge-return" d="M 959 414 L 959 346" marker-end="url(#arr-return)" />
+  <rect class="edge-sub-bg" x="852" y="370" width="214" height="17" rx="4" />
+  <text class="edge-sub" x="959" y="382" text-anchor="middle">只读核查工作区代码与 diff（不看对话）</text>
+
+  <!-- NODES -->
+
+  <!-- Left Top: Plan B — Experiment Ledger & Single-Topic ADRs (2 visually distinct sub-zones) -->
+  <g>
+    <rect class="node-card node-memory" x="20" y="86" width="254" height="196" rx="12" />
+    <text class="node-title" x="32" y="109">实验台账 &amp; ADR 沉淀</text>
+
+    <!-- Upper Sub-zone: Experiment Ledger (auto-logged by Merge Gate, read-only to agents) -->
+    <rect class="subzone-ledger" x="28" y="118" width="238" height="88" rx="8" />
+    <text class="subzone-title" x="36" y="136">实验台账</text>
+    <rect class="badge-ledger-bg" x="196" y="123" width="62" height="17" rx="8.5" />
+    <text class="badge-ledger-txt" x="227" y="134.5" text-anchor="middle">模型只读</text>
+    <text class="subzone-bullet" x="36" y="157">• 代码版本与内容指纹</text>
+    <text class="subzone-bullet" x="36" y="175">• 改动意图与证据路径</text>
+    <text class="subzone-bullet" x="36" y="193">• 成败结果与放弃原因</text>
+
+    <!-- Lower Sub-zone: Single-Topic ADRs (written by Mainline, independent budget) -->
+    <rect class="subzone-adr" x="28" y="212" width="238" height="62" rx="8" />
+    <text class="subzone-title" x="36" y="230">单主题 ADR</text>
+    <rect class="badge-adr-bg" x="196" y="217" width="62" height="17" rx="8.5" />
+    <text class="badge-adr-txt" x="227" y="228.5" text-anchor="middle">主线写入</text>
+    <text class="subzone-bullet" x="36" y="249">• 关键架构决策沉淀 docs/adr/</text>
+    <text class="subzone-bullet" x="44" y="264">（单主题、独立预算、防按代打包）</text>
+  </g>
+
+  <!-- Left Mid: Atomic Terminal Gate -->
+  <g>
+    <rect class="node-card node-gate" x="20" y="308" width="254" height="112" rx="12" />
+    <text class="node-title" x="34" y="332">合入门禁</text>
+    <rect class="badge-bg" x="166" y="317" width="94" height="19" rx="9.5" />
+    <text class="badge-txt" x="213" y="330" text-anchor="middle">自动合入 / 止损</text>
+    <text class="node-bullet" x="34" y="359">• 合入：核验指纹与冷审回执</text>
+    <text class="node-bullet" x="34" y="379">• 一/二段门禁（回执复用 · 错即回滚）</text>
+    <text class="node-bullet" x="34" y="399">• 止损：删分支并记录失败原因</text>
+  </g>
+
+  <!-- Left Bottom: Coop Mainlines -->
+  <g>
+    <rect class="node-coop-stack" x="26" y="442" width="254" height="120" rx="12" />
+    <rect class="node-card node-coop" x="20" y="448" width="254" height="120" rx="12" />
+    <text class="node-title" x="34" y="473">协作主线 · Coop</text>
+    <rect class="badge-bg" x="188" y="458" width="72" height="19" rx="9.5" />
+    <text class="badge-txt" x="224" y="471" text-anchor="middle">N≥2 协同</text>
+    <text class="node-bullet" x="34" y="502">• 跨换代动态解析协作主线线程</text>
+    <text class="node-bullet" x="34" y="524">• 单调事件环与未读回执</text>
+    <text class="node-bullet" x="34" y="546">• 通用资源租约 + 空闲槽位共享</text>
+  </g>
+
+  <!-- Center Hub: Evergreen Mainline -->
+  <g>
+    <rect class="node-card node-main" x="400" y="118" width="236" height="286" rx="14" />
+    <text class="node-title" x="414" y="145">常绿主线</text>
+    <rect class="badge-bg" x="554" y="130" width="68" height="19" rx="9.5" />
+    <text class="badge-txt" x="588" y="143" text-anchor="middle">干净主分支</text>
+    <text class="node-role" x="414" y="164">全局调度 · 读台账回执 · 写 ADR</text>
+    <line class="divider" x1="414" y1="176" x2="622" y2="176" />
+    <text class="node-bullet" x="414" y="202">• 锁死主分支，不直接改代码</text>
+    <text class="node-bullet" x="414" y="229">• 统筹调研、并发开发与异构冷审</text>
+    <text class="node-bullet" x="414" y="256">• 读台账与冷审回执，拍板合入/止损</text>
+    <text class="node-bullet" x="414" y="283">• 无阻塞换代，严格 JSON 交接单</text>
+    <text class="node-bullet" x="414" y="310">• 接收人类指令；连 2 轮停滞停机</text>
+    <rect class="hub-note" x="414" y="338" width="208" height="48" rx="8" />
+    <text class="hub-note-txt" x="518" y="354" text-anchor="middle">子线间隔绝对话，调度全经主线；</text>
+    <text class="hub-note-txt" x="518" y="368" text-anchor="middle">冷审直落盘回执，主线触发合入门禁；</text>
+    <text class="hub-note-txt" x="518" y="381" text-anchor="middle">台账由代码自动记，ADR 由主线写</text>
+  </g>
+
+  <!-- Center Bottom: Next-Gen Mainline -->
+  <g>
+    <rect class="node-next" x="428" y="518" width="180" height="50" rx="12" />
+    <text class="node-title" x="518" y="541" text-anchor="middle">新主线</text>
+    <text class="node-role" x="518" y="558" text-anchor="middle">下一轮常绿主线循环</text>
+  </g>
+
+  <!-- Right Top: Research Sub-line -->
+  <g>
+    <rect class="node-card node-research" x="818" y="96" width="282" height="94" rx="12" />
+    <text class="node-title" x="832" y="121">调研子线</text>
+    <rect class="badge-bg" x="1014" y="106" width="72" height="19" rx="9.5" />
+    <text class="badge-txt" x="1050" y="119" text-anchor="middle">联网 · 只读</text>
+    <text class="node-bullet" x="832" y="150">• 先联网查前沿，不靠旧记忆</text>
+    <text class="node-bullet" x="832" y="171">• 查阅代码仓与不可变一手资料 refs/sources/</text>
+  </g>
+
+  <!-- Right Mid: Parallel Workers xN -->
+  <g>
+    <rect class="node-stack" x="825" y="219" width="282" height="114" rx="12" />
+    <rect class="node-card node-work" x="818" y="226" width="282" height="114" rx="12" />
+    <text class="node-title" x="832" y="251">干活子线 ×N</text>
+    <rect class="badge-bg" x="1000" y="236" width="86" height="19" rx="9.5" />
+    <text class="badge-txt" x="1043" y="249" text-anchor="middle">×N 隔离工作区</text>
+    <text class="node-bullet" x="832" y="280">• 自动挂 refs/ 与 .venv · 锁路径防撞</text>
+    <text class="node-bullet" x="832" y="300">• 动工先立意图与验收标准</text>
+    <text class="node-bullet" x="832" y="320">• 测试连败 3 次自动熔断</text>
+  </g>
+
+  <!-- Right Bottom: Cold Audit Sub-line -->
+  <g>
+    <rect class="node-card node-audit" x="818" y="414" width="282" height="114" rx="12" />
+    <text class="node-title" x="832" y="439">冷审子线</text>
+    <rect class="badge-bg" x="1014" y="424" width="72" height="19" rx="9.5" />
+    <text class="badge-txt" x="1050" y="437" text-anchor="middle">异构 · 只读</text>
+    <text class="node-bullet" x="832" y="468">• 默认 3 门（功能·可靠·卫生）+ 威胁校准</text>
+    <text class="node-bullet" x="832" y="488">• 动评测代码强制双模型深审</text>
+    <text class="node-bullet" x="832" y="508">• 增量复审 + 3 轮防拉锯熔断</text>
+  </g>
+
+  <!-- 5 CORE DESIGN PRINCIPLES -->
+  <text class="sec-label" x="20" y="604">五大核心设计准则</text>
+  <line class="divider" x1="124" y1="600" x2="1100" y2="600" />
+
+  <!-- Principle 1 -->
+  <g>
+    <rect class="prin-card" x="20" y="612" width="206" height="88" rx="10" />
+    <rect x="20" y="612" width="206" height="4" rx="2" fill="var(--info)" />
+    <text class="prin-num" x="32" y="634">01</text>
+    <text class="prin-title" x="52" y="634">按角色少看上下文</text>
+    <text class="prin-desc" x="32" y="659">干活子线给足参考代码和约束，</text>
+    <text class="prin-desc" x="32" y="677">调研、冷审和换代只给客观事实。</text>
+  </g>
+
+  <!-- Principle 2 -->
+  <g>
+    <rect class="prin-card" x="239" y="612" width="206" height="88" rx="10" />
+    <rect x="239" y="612" width="206" height="4" rx="2" fill="var(--primary)" />
+    <text class="prin-num" x="251" y="634">02</text>
+    <text class="prin-title" x="271" y="634">安全并行，守住主分支</text>
+    <text class="prin-desc" x="251" y="659">Hook 锁住干净 main，路径锁防冲突，</text>
+    <text class="prin-desc" x="251" y="677">隔离工作区挂 refs，支持跨仓协同。</text>
+  </g>
+
+  <!-- Principle 3 -->
+  <g>
+    <rect class="prin-card" x="457" y="612" width="206" height="88" rx="10" />
+    <rect x="457" y="612" width="206" height="4" rx="2" fill="var(--warning)" />
+    <text class="prin-num" x="469" y="634">03</text>
+    <text class="prin-title" x="489" y="634">异构冷审，证据绑版本</text>
+    <text class="prin-desc" x="469" y="659">不自审，跨家族冷审直写 JSON 回执，</text>
+    <text class="prin-desc" x="469" y="677">审稿、门禁和台账都绑定代码指纹。</text>
+  </g>
+
+  <!-- Principle 4 -->
+  <g>
+    <rect class="prin-card" x="676" y="612" width="206" height="88" rx="10" />
+    <rect x="676" y="612" width="206" height="4" rx="2" fill="var(--success)" />
+    <text class="prin-num" x="688" y="634">04</text>
+    <text class="prin-title" x="708" y="634">熔断止损，不原地空转</text>
+    <text class="prin-desc" x="688" y="659">重试、审改与停滞均设上限，</text>
+    <text class="prin-desc" x="688" y="677">不达标即删分支，连续停滞自动暂停。</text>
+  </g>
+
+  <!-- Principle 5 -->
+  <g>
+    <rect class="prin-card" x="894" y="612" width="206" height="88" rx="10" />
+    <rect x="894" y="612" width="206" height="4" rx="2" fill="var(--control)" />
+    <text class="prin-num" x="906" y="634">05</text>
+    <text class="prin-title" x="926" y="634">换代防遗忘，按代整理</text>
+    <text class="prin-desc" x="906" y="659">换代只带 JSON 交接单，新代清旧债，</text>
+    <text class="prin-desc" x="906" y="677">主线写 ADR，源码与论文规范存参考池。</text>
+  </g>
+
+  <!-- BOTTOM ENGINE BAR -->
+  <g>
+    <rect class="footer-bar" x="20" y="714" width="1080" height="32" rx="9" />
+    <text x="560" y="734" text-anchor="middle">
+      <tspan class="footer-strong">底层控制工具（CLI 优先 + 运行时 Hook + 看门狗）</tspan>
+      <tspan class="footer-txt"> — &lt;20ms 快路径 Hook · 看门狗 · coop · metrics · refs · 门禁</tspan>
+    </text>
+  </g>
+</svg>
